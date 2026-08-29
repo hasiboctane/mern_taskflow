@@ -31,7 +31,7 @@ _(Starter notes file already provided: `notes/00-nodejs-fundamentals.md`)_
 
 ## Phase 2 — Basic Express Server 🟡
 
-- [ ] Install Express, create `app.js`/`server.js`
+- [x] Install Express, create `app.js`/`server.js`
 - [ ] Request/response cycle, `req`/`res` basics
 - [ ] Routing basics (`GET`, `POST`, route params, query params)
 - [ ] Middleware concept: `app.use`, order of execution
