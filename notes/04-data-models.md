@@ -88,3 +88,54 @@ module.exports = mongoose.model("Project", projectSchema);
   isn't a valid 24-hex id throws a **CastError**, not a friendly message.
 - A `ref` is declaration only — Mongoose won't auto-fetch the owner
   until you call `.populate()`; until then you have raw ids.
+
+## 3. Task schema — the app's core resource
+
+### What we added and why
+
+`Task` is the heart of TaskFlow: it ties a unit of work to a project
+and a person, and carries workflow state (status, priority, due date).
+It reuses the `ref` pattern from `Project` (notes/04 §2) plus two new
+field features we hadn't seen yet:
+
+- **`Date`** — Mongoose validates real dates (an invalid string throws
+  a **CastError**) and stores them as Mongo `ISODate`.
+- **Richer `enum`** — `status` (`todo`/`in-progress`/`done`) and
+  `priority` (`low`/`medium`/`high`) restrict values to exact sets.
+
+### What we wrote
+
+```js
+// models/task.js
+const taskSchema = new mongoose.Schema({
+  title:       { type: String, required: true, trim: true, maxlength: 200 },
+  description: { type: String, default: "", maxlength: 2000 },
+  project:     { type: mongoose.Schema.Types.ObjectId, ref: "Project",
+                 required: [true, "A task must belong to a project"] },
+  assignee:    { type: mongoose.Schema.Types.ObjectId, ref: "User",
+                 default: null },
+  status:      { type: String, enum: ["todo", "in-progress", "done"],
+                 default: "todo" },
+  priority:    { type: String, enum: ["low", "medium", "high"],
+                 default: "medium" },
+  dueDate:     { type: Date, default: null },
+});
+module.exports = mongoose.model("Task", taskSchema);
+```
+
+- A task belongs to exactly one project (`ref: "Project"`, required).
+- `assignee` is optional (null until someone is assigned).
+- `status`/`priority`/`dueDate` all have safe defaults so a new task is
+  immediately valid and expects sensible values.
+
+### Gotchas / beginner mistakes
+
+- **Enum values are case-sensitive and exact** — `"backlog"` is rejected
+  unless you list it. Add new statuses to the enum array, don't hack round it.
+- **`Date` mis-casting is silent-rescue free** — `dueDate: "not-a-date"`
+  produces a `CastError`, which Phase 6's error middleware will turn into a
+  clean 400. Until then it's a generic validation message.
+- With `timestamps` still off (Phase 4's last item), there are no
+  `createdAt`/`updatedAt` fields yet.
+
+**Next in Phase 4:** append `## 4. Comment schema` after the next task.
