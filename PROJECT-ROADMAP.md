@@ -39,9 +39,9 @@ _(Starter notes file already provided: `notes/00-nodejs-fundamentals.md`)_
 
 ## Phase 3 — MongoDB Connection 🍃
 
-- [ ] MongoDB Atlas (or local) setup
-- [ ] Install & configure Mongoose
-- [ ] Connection handling, connection events, retry basics
+- [x] MongoDB Atlas (or local) setup
+- [x] Install & configure Mongoose
+- [x] Connection handling, connection events, retry basics
 
 ## Phase 4 — Data Models 🍃
 
