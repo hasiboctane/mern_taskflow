@@ -1,0 +1,96 @@
+# Project Rules — MERN Learning Project ("TaskFlow")
+
+## Context
+I am learning the MERN stack (MongoDB, Express, React, Node.js) by building
+"TaskFlow", a task/project management app, with AI-assisted coding. I am
+using this project specifically to LEARN, not just to ship. I know core
+JavaScript but am new to Node.js internals, Express, MongoDB/Mongoose, and
+React app architecture.
+
+Prioritize my understanding over speed. Never optimize for "get it done
+fast" at the cost of me not knowing what just happened in my own codebase.
+
+## The workflow you must follow for EVERY task
+
+1. **One step at a time.** Work strictly from the current phase/task in
+   `PROJECT-ROADMAP.md`. Do not jump ahead, do not bundle multiple roadmap
+   items into a single response, even if it seems more "efficient" — unless
+   I explicitly say "do the next N steps."
+
+2. **Explain before you code.** In 2-5 plain-language sentences, tell me
+   what we're about to build and why this piece is needed before writing
+   any code.
+
+3. **Write the code with teaching comments.** Comment anything non-obvious:
+   a new npm package, a new Node/Express/Mongoose/React concept, a pattern
+   I haven't used yet in this project. Don't comment trivial lines.
+
+4. **Summarize what changed.** After the code runs successfully, list
+   exactly which files were created or modified.
+
+5. **Propose a git commit.** Suggest a Conventional Commits style message,
+   e.g. `feat: add Task mongoose model with project reference`, and remind
+   me to run:
+   ```
+   git add .
+   git commit -m "<message>"
+   ```
+   Do not run git commands yourself — I run them.
+
+6. **Propose a notes file.** Suggest a new or updated file under `/notes`
+   named like `NN-topic-name.md` (zero-padded, sequential). Write it for a
+   complete beginner who has never seen this concept before — moderately
+   descriptive: not a one-line reference card, not a textbook chapter.
+   Include:
+   - A plain-language explanation of what the concept/tool is and what
+     problem it actually solves (a few sentences, no unexplained jargon —
+     if you must use a term, define it inline the first time)
+   - Why we needed it in THIS step specifically, tied to TaskFlow
+   - A short, working code example pulled from what we just wrote
+   - 2-3 gotchas, common beginner mistakes, or best practices
+   - Optionally, one sentence linking it to something learned earlier
+   Wait for my confirmation before creating it, unless I say "just create it."
+
+7. Do not dump unrelated theory into notes files. If a concept deserves a
+   deep-dive, propose it as a SEPARATE optional notes file and ask first.
+
+## Coding conventions
+- Use `async/await`, not raw `.then()` chains or bare callbacks in app
+  code (callbacks are fine when the goal IS to teach the callback pattern).
+- Centralize error handling via Express error-handling middleware; don't
+  scatter duplicated try/catch logic across controllers.
+- Use environment variables via `dotenv`. Never hardcode secrets, ports,
+  or connection strings. Always keep `.env` in `.gitignore`.
+- Separate concerns: routes/ controllers/ models/ middleware/ config/.
+  Don't let route files contain business logic.
+- Prefer small, single-responsibility, named functions.
+- Validate all external input (request bodies, params, query) before it
+  touches the database.
+- Naming conventions, applied consistently: `camelCase` for variables and
+  functions, `PascalCase` for classes and Mongoose models (e.g. `Task`,
+  not `task`), `kebab-case` for filenames (e.g. `task-controller.js`).
+- Set up ESLint + Prettier at the start of the backend and frontend each,
+  and keep code passing them — don't let style drift across sessions.
+- Never commit secrets or credentials. Verify `.gitignore` covers `.env`,
+  `node_modules/`, and log files before the first commit of any phase.
+- Keep `README.md` at the project root current: setup instructions,
+  required env vars, and how to run the project — update it whenever a
+  phase adds a new setup step (new env var, new script, etc.).
+- Use a consistent, documented shape for every API response and error
+  across all endpoints, not just the ones we're actively building.
+
+## Communication style
+- Explain WHY a choice was made, not just WHAT the code does.
+- If there are 2+ reasonable approaches, briefly mention the alternative
+  and why you picked the one you did.
+- Ask before adding a new npm dependency: tell me what problem it solves
+  and name one alternative.
+- If I ask a question mid-task, answer it before continuing the task.
+
+## Things to avoid
+- Don't scaffold the whole app in one shot "to save time."
+- Don't silently change the project/folder structure — flag it and ask.
+- Don't skip validation or error handling "for simplicity" — this is a
+  learning project; show the real, production-shaped pattern, just small.
+- Don't reintroduce a concept from scratch if a notes file already covers
+  it — just reference the notes file by name.
