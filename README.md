@@ -3,9 +3,10 @@
 A Trello/Asana-style task & project manager, built step by step to learn the
 MERN stack (MongoDB, Express, React, Node.js).
 
-> **Status:** Phase 2 — basic Express server. `npm run dev` boots an Express
-> server on port 5000 with an in-memory tasks API, request logging/counting
-> middleware, and `/stats`. See `PROJECT-ROADMAP.md` for the full plan.
+> **Status:** Phase 2 — basic Express server complete. `npm run dev` boots an
+> Express server on port 5000 with an in-memory tasks API (GET/POST, validation),
+> request logging/counting middleware, `/stats`, and JSON body parsing.
+> See `PROJECT-ROADMAP.md` for the full plan.
 
 ## Prerequisites
 

@@ -8,6 +8,13 @@ const express = require("express");
 
 const app = express();
 
+// --- Built-in middleware: parse JSON request bodies -------------------------
+// express.json() replaces the manual req.on("data")/req.on("end") body reader
+// we wrote by hand in the routing item. It reads the request stream, parses
+// the JSON (when Content-Type: application/json), and puts the result on
+// req.body. Registered BEFORE routes — order matters (middleware lesson).
+app.use(express.json());
+
 // Module-level counter shared by the requestCounter middleware below.
 // Like the tasks array, it lives in RAM — resets on server restart.
 let count = 0;
@@ -117,45 +124,24 @@ app.get("/tasks/:id", (req, res) => {
 });
 
 // --- Route: POST /tasks — create a task ----------------------------------
-// First POST route. The big difference from GET: the data you care about
-// arrives in the REQUEST BODY, not the URL.
-//
-// NOTE: we haven't added express.json() yet (it's a later roadmap item),
-// so req.body is undefined right now. To make POST work today we read the
-// raw request stream by hand — the exact idea express.json() automates.
+// Now that express.json() runs above, req.body is an already-parsed object.
+// The manual req.on("data")/req.on("end") stream reading is gone.
 app.post("/tasks", (req, res) => {
-  let rawBody = "";
+  // express.json() gives us {} for an empty body, undefined if no body at
+  // all — so destructure with a default.
+  const { title } = req.body ?? {};
 
-  // req is a readable stream. The 'data' event fires with each chunk as it
-  // arrives; the 'end' event fires once the whole body has been received.
-  req.on("data", (chunk) => {
-    rawBody += chunk;
-  });
+  // Parsing is solved by express.json(); VALIDATION is still our job.
+  if (!title || typeof title !== "string") {
+    return res.status(400).json({ error: "title (string) is required" });
+  }
 
-  req.on("end", () => {
-    let data;
-    try {
-      // An empty body would make JSON.parse throw, so default to {}.
-      data = JSON.parse(rawBody || "{}");
-    } catch (err) {
-      // Malformed JSON -> 400 Bad Request: the client's fault, not ours.
-      return res.status(400).json({ error: "Request body must be valid JSON" });
-    }
+  const task = { id: nextId++, title, done: false };
+  tasks.push(task);
 
-    // Minimal validation before anything touches the store.
-    if (!data.title || typeof data.title !== "string") {
-      return res
-        .status(400)
-        .json({ error: "title (string) is required" });
-    }
-
-    const task = { id: nextId++, title: data.title, done: false };
-    tasks.push(task);
-
-    // 201 Created is the correct status for a successful POST — the
-    // resource was made, and we send it back so the client has the id.
-    res.status(201).json(task);
-  });
+  // 201 Created is the correct status for a successful POST — the
+  // resource was made, and we send it back so the client has the id.
+  res.status(201).json(task);
 });
 
 // This file doesn't listen on any port — server.js does that.
