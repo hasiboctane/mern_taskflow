@@ -42,11 +42,13 @@ MERN stack (MongoDB, Express, React, Node.js).
 
 ## Required environment variables
 
-| Variable    | Required | Default                          | Description                          |
-| ----------- | -------- | -------------------------------- | ------------------------------------ |
-| `NODE_ENV`  | no       | `development`                    | `development` or `production`        |
-| `PORT`      | no       | `5000`                           | Port the HTTP server listens on      |
-| `MONGO_URI` | once MongoDB is wired (Phase 3) | `mongodb://localhost:27017/taskflow` | MongoDB connection string        |
+| Variable    | Required | Description                          |
+| ----------- | -------- | ------------------------------------ |
+| `NODE_ENV`  | no       | `development` or `production`        |
+| `PORT`      | no       | Port the HTTP server listens on      |
+| `MONGODB_USERNAME` | once MongoDB is wired (Phase 3) | Database user for MongoDB Atlas |
+| `MONGODB_PASSWORD` | once MongoDB is wired (Phase 3) | Database password for MongoDB Atlas |
+| `MONGODB_URI` | once MongoDB is wired (Phase 3) | Full Atlas connection string (usually embeds user/pass, ends with `/taskflow`) |
 
 ## Folder structure
 
