@@ -102,6 +102,22 @@ fast" at the cost of me not knowing what just happened in my own codebase.
 - Use a consistent, documented shape for every API response and error
   across all endpoints, not just the ones we're actively building.
 
+## Testing conventions
+
+- All tests live under a top-level `tests/` folder — never loose in the
+  project root.
+- Split into `tests/unit/` (pure logic, mocked dependencies, no DB/network)
+  and `tests/integration/` (real Express app + Supertest, hitting actual
+  routes). Mirror the source structure inside each, e.g.
+  `tests/unit/models/task.model.test.js`,
+  `tests/integration/routes/tasks.routes.test.js`.
+- Name test files after what they test: `<source-name>.test.js`.
+- Integration tests run against `mongodb-memory-server`, never against the
+  real dev/Atlas database. Connection setup/teardown lives in
+  `tests/setup.js`.
+- Test tooling: `jest` as runner/assertions, `supertest` for HTTP
+  assertions against the Express app.
+
 ## Communication style
 
 - Explain WHY a choice was made, not just WHAT the code does.

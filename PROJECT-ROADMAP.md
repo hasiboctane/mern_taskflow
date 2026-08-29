@@ -46,7 +46,7 @@ _(Starter notes file already provided: `notes/00-nodejs-fundamentals.md`)_
 ## Phase 4 — Data Models 🍃
 
 - [x] `User` schema (name, email, password hash, role)
-- [ ] `Project` schema (owner, members, title, description)
+- [x] `Project` schema (owner, members, title, description)
 - [ ] `Task` schema (project ref, assignee, status, due date, priority)
 - [ ] `Comment` schema (task ref, author, body)
 - [ ] Schema validation, default values, timestamps
@@ -108,7 +108,8 @@ _(Starter notes file already provided: `notes/00-nodejs-fundamentals.md`)_
 
 - [ ] `jest` + `supertest` basics
 - [ ] Testing one CRUD route end-to-end
-- [ ] Test database strategy
+- [ ] Test database strategy (isolated DB via `mongodb-memory-server`,
+      never the real dev/Atlas database)
 
 ## Phase 14 — React Frontend Setup ⚛️
 
