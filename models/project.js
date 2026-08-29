@@ -40,6 +40,9 @@ const projectSchema = new mongoose.Schema({
     // default "" so it's always a string, never null/undefined.
     default: "",
   },
+}, {
+  // timestamps: true — createdAt/updatedAt auto-managed by Mongoose.
+  timestamps: true,
 });
 
 module.exports = mongoose.model("Project", projectSchema);

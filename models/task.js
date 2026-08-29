@@ -53,7 +53,9 @@ const taskSchema = new mongoose.Schema({
     type: Date,
     default: null,
   },
+}, {
+  // timestamps: true — createdAt/updatedAt auto-managed by Mongoose.
+  timestamps: true,
 });
 
-// Phase 4's last item will add `timestamps: true` here (createdAt/updatedAt).
 module.exports = mongoose.model("Task", taskSchema);

@@ -27,9 +27,9 @@ const commentSchema = new mongoose.Schema({
     trim: true,
     maxlength: [1000, "Comment cannot be more than 1000 characters"],
   },
+}, {
+  // timestamps: true — createdAt/updatedAt auto-managed by Mongoose.
+  timestamps: true,
 });
 
-// NOTE: `timestamps: { createdAt, updatedAt }` is intentionally deferred —
-// that's Phase 4's last task. Comments would love it, but we keep this task
-// scoped to task/author/body so each roadmap item teaches one idea at a time.
 module.exports = mongoose.model("Comment", commentSchema);

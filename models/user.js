@@ -33,6 +33,13 @@ const userSchema = new mongoose.Schema({
     enum: ["user", "admin"], // only these two values are allowed
     default: "user", // new users start as regular users
   },
+}, {
+  // Second argument to the Schema constructor — options, not fields.
+  // timestamps: true makes Mongoose auto-manage createdAt and updatedAt:
+  // set once on create, refreshed automatically on every update/save. We
+  // never touch these fields by hand. (Phase 4's wrap-up task applied this
+  // across all four models.)
+  timestamps: true,
 });
 
 // Register & export the model. The string "User" is the model name; Mongoose

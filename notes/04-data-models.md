@@ -177,3 +177,37 @@ module.exports = mongoose.model("Comment", commentSchema);
 
 **Next in Phase 4:** the phase's final item — schema validation thoroughness,
 default values, and `timestamps` across all four models.
+
+## 5. Schema options: `timestamps`, plus validation & defaults roundup
+
+### What `timestamps: true` does
+
+The second argument to `new mongoose.Schema({...}, { timestamps: true })`
+is for OPTIONS, not fields. With it, Mongoose silently manages two more
+fields for you: `createdAt` (set once on create) and `updatedAt` (refreshed
+automatically on every save/update). You never write them by hand — and
+they're real `Date` objects, not strings.
+
+We saw it live: a saved comment got both timestamps; editing it kept
+`createdAt` and bumped only `updatedAt`.
+
+### Validation & defaults — the full picture across all four models
+
+| Model | required | enum/default | unique | Date | maxlength/trim | refs |
+|---|---|---|---|---|---|---|
+| User | name,email,password | role user/admin | email | – | pw≥6 | – |
+| Project | owner,title | members [] | – | – | title≤100,desc≤1000 | owner,members→User |
+| Task | title,project | status/priority | – | dueDate | title≤200,desc≤2000 | project→Project, assignee→User |
+| Comment | task,author,body | – | – | – | body≤1000 | task→Task, author→User |
+
+### Gotchas / beginner mistakes
+
+- **`timestamps` is schema OPTIONS** — putting `timestamps: true` inside
+  the field object (first arg) silently does nothing / stores weird data.
+- `createdAt`/`updatedAt` are set on `.save()` / `.create()`, NOT on
+  `new Model()` — a bare `const c = new Comment(...)` has them undefined
+  until it's persisted.
+- `findByIdAndUpdate` etc. DO bump `updatedAt`, but beware `{ new: false }`
+  returns the pre-update doc — return `{ new: true }` to see the refresh.
+
+This closes out Phase 4. **Next phase:** Phase 5 — Basic CRUD (Tasks) 🟡🍃
