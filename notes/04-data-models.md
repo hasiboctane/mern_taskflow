@@ -48,3 +48,43 @@ and always adds `_id` (PK) and `__v` (version key) automatically.
   silently becomes `user` — so "superadmin" is rejected, not stored.
 
 **Next in Phase 4:** append `## 2. Project schema` after the next task.
+
+## 2. Project schema — relationships via `ref`
+
+### Problem: MongoDB has no "join" tables
+
+In a relational DB you'd link two tables with a foreign key + JOIN. In
+MongoDB, one document points at another by storing the target's `_id`
+as a field — and Mongoose's `ref` tells it WHICH collection that id
+belongs to, so later `.populate()` can replace the id with the full
+document on read.
+
+### What we wrote
+
+```js
+// models/project.js
+const projectSchema = new mongoose.Schema({
+  owner:   { type: mongoose.Schema.Types.ObjectId, ref: "User",
+             required: [true, "A project must have an owner"] },
+  members: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }], // [] default
+  title:   { type: String, required: true, trim: true,
+             maxlength: [100, "Title cannot be more than 100 characters"] },
+  description: { type: String, trim: true, default: "",
+             maxlength: [1000, "Description cannot be more than 1000 characters"] },
+});
+module.exports = mongoose.model("Project", projectSchema);
+```
+
+- `owner: ObjectId ref: "User"` — a project always belongs to one user.
+- `members` — an ARRAY of the same ref (a user can be on many projects).
+- Storing ids is cheap and normal; `.populate()` in Phase 10 turns them
+  into full user documents at read time.
+
+### Gotchas / beginner mistakes
+
+- **Manual id matching is a trap:** don't compare a user input string
+  to `owner.toString()` when Phase 5 could use `.findOne({ owner: _id })`.
+- `members` is an array of `ObjectId` — pushing a plain string that
+  isn't a valid 24-hex id throws a **CastError**, not a friendly message.
+- A `ref` is declaration only — Mongoose won't auto-fetch the owner
+  until you call `.populate()`; until then you have raw ids.

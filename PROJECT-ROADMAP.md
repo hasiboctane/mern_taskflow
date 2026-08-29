@@ -45,7 +45,7 @@ _(Starter notes file already provided: `notes/00-nodejs-fundamentals.md`)_
 
 ## Phase 4 — Data Models 🍃
 
-- [ ] `User` schema (name, email, password hash, role)
+- [x] `User` schema (name, email, password hash, role)
 - [ ] `Project` schema (owner, members, title, description)
 - [ ] `Task` schema (project ref, assignee, status, due date, priority)
 - [ ] `Comment` schema (task ref, author, body)
