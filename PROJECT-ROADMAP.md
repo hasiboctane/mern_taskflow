@@ -23,11 +23,11 @@ _(Starter notes file already provided: `notes/00-nodejs-fundamentals.md`)_
 
 ## Phase 1 — Project Setup
 
-- [ ] `npm init`, understand `package.json` fields
-- [ ] Git init, `.gitignore`, first commit
-- [ ] `nodemon` for dev auto-restart
-- [ ] `dotenv` and `.env` conventions
-- [ ] Folder structure: `routes/ controllers/ models/ middleware/ config/`
+- [x] `npm init`, understand `package.json` fields
+- [x] Git init, `.gitignore`, first commit
+- [x] `nodemon` for dev auto-restart
+- [x] `dotenv` and `.env` conventions
+- [x] Folder structure: `routes/ controllers/ models/ middleware/ config/`
 
 ## Phase 2 — Basic Express Server 🟡
 
