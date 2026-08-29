@@ -47,8 +47,8 @@ _(Starter notes file already provided: `notes/00-nodejs-fundamentals.md`)_
 
 - [x] `User` schema (name, email, password hash, role)
 - [x] `Project` schema (owner, members, title, description)
-- [ ] `Task` schema (project ref, assignee, status, due date, priority)
-- [ ] `Comment` schema (task ref, author, body)
+- [x] `Task` schema (project ref, assignee, status, due date, priority)
+- [x] `Comment` schema (task ref, author, body)
 - [ ] Schema validation, default values, timestamps
 
 ## Phase 5 — Basic CRUD (Tasks) 🟡🍃

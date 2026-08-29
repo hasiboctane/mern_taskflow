@@ -139,3 +139,41 @@ module.exports = mongoose.model("Task", taskSchema);
   `createdAt`/`updatedAt` fields yet.
 
 **Next in Phase 4:** append `## 4. Comment schema` after the next task.
+
+## 4. Comment schema — completing the reference chain
+
+### Why we kept it small
+
+A comment is the simplest thing in TaskFlow: "someone said this, about
+this task." It needs exactly `task`, `author`, and `body` — nothing
+more. Keeping it minimal is a feature, not a shortcut: every field is
+required, so a comment can never be half-formed, and the reference
+chain `Comment -> Task -> Project -> User` is complete.
+
+### What we wrote
+
+```js
+// models/comment.js
+const commentSchema = new mongoose.Schema({
+  task:   { type: mongoose.Schema.Types.ObjectId, ref: "Task",
+            required: [true, "A comment must belong to a task"] },
+  author: { type: mongoose.Schema.Types.ObjectId, ref: "User",
+            required: [true, "A comment needs an author"] },
+  body:   { type: String, required: true, trim: true,
+            maxlength: [1000, "Comment cannot be more than 1000 characters"] },
+});
+module.exports = mongoose.model("Comment", commentSchema);
+```
+
+### Gotchas / beginner mistakes
+
+- **Both refs are required** — a comment without `task` or without
+  `author` is meaningless, and Mongoose will reject it.
+- The `Comment -> Task -> Project -> User` chain is 4 models long:
+  populate only fetches ONE level at a time unless you use nested
+  populate (Phase 10 covers this).
+- A comment has no natural default fields — so `required` everywhere is
+  the right call, vs the partial-default approach we used on Task.
+
+**Next in Phase 4:** the phase's final item — schema validation thoroughness,
+default values, and `timestamps` across all four models.
