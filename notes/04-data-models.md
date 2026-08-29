@@ -1,0 +1,50 @@
+# 04 — Data Models (Mongoose Schemas)
+
+Phase 4 turns the app's data into real, validated Mongoose models:
+`User`, `Project`, `Task`, and `Comment`. This file is appended to
+(`##` sections) as each task in the phase is completed.
+
+## 1. User schema — the blueprint for every account
+
+### What a Mongoose schema is and the problem it solves
+
+MongoDB itself is **schemaless**: a document can have any fields, any
+shapes, any typos — `pasword` would silently create a broken record.
+A **Mongoose schema** declares the exact shape *before* any write:
+field names, types, required/unique/minLength/enum constraints, and
+defaults. It's the "contract" every user document must satisfy.
+
+### Why we needed it in TaskFlow
+
+`User` is the foundation of the whole app. Auth (Phase 7) needs
+`email`+`password`; authorization (Phase 8) reads `role`; and
+`Project`, `Task`, and `Comment` will all reference a user.
+
+### A working example from what we just wrote
+
+```js
+// models/user.js
+const userSchema = new mongoose.Schema({
+  name:     { type: String, required: [true, "Please add a name"], trim: true },
+  email:    { type: String, required: true, unique: true, lowercase: true,
+              match: [/^\S+@\S+\.\S+$/, "Please add a valid email"] },
+  password: { type: String, required: true, minlength: [6, "min 6 chars"] },
+  role:     { type: String, enum: ["user", "admin"], default: "user" },
+});
+module.exports = mongoose.model("User", userSchema);
+```
+
+Mongoose maps `"User"` → the `users` collection (lowercase + plural),
+and always adds `_id` (PK) and `__v` (version key) automatically.
+
+### Gotchas / beginner mistakes
+
+- `unique: true` creates a MongoDB **index**, not a validation — it's
+  enforced by the DB layer, so a duplicate-email error looks different
+  from a schema-validation error.
+- `required: [true, "message"]` — the array form gives you a custom
+  error message; bare `required: true` uses a generic one.
+- Enum + default: `role` can only be `user`/`admin`, and omitting it
+  silently becomes `user` — so "superadmin" is rejected, not stored.
+
+**Next in Phase 4:** append `## 2. Project schema` after the next task.

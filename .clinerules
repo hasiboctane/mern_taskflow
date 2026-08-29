@@ -1,6 +1,7 @@
 # Project Rules — MERN Learning Project ("TaskFlow")
 
 ## Context
+
 I am learning the MERN stack (MongoDB, Express, React, Node.js) by building
 "TaskFlow", a task/project management app, with AI-assisted coding. I am
 using this project specifically to LEARN, not just to ship. I know core
@@ -12,10 +13,16 @@ fast" at the cost of me not knowing what just happened in my own codebase.
 
 ## The workflow you must follow for EVERY task
 
-1. **One step at a time.** Work strictly from the current phase/task in
-   `PROJECT-ROADMAP.md`. Do not jump ahead, do not bundle multiple roadmap
-   items into a single response, even if it seems more "efficient" — unless
-   I explicitly say "do the next N steps."
+1. **One step at a time.** Work strictly from `PROJECT-ROADMAP.md`. Do not
+   jump ahead, do not bundle multiple roadmap items into a single response,
+   even if it seems more "efficient" — unless I explicitly say "do the
+   next N steps."
+
+    If I only say something like **"Start Phase N"** with no specific task
+    named: open `PROJECT-ROADMAP.md`, find the FIRST unchecked box in that
+    phase, and do only that one task. Stop after it (full workflow below),
+    even if the phase has more boxes left — wait for me to say "next" or
+    give the next phase/task before continuing.
 
 2. **Explain before you code.** In 2-5 plain-language sentences, tell me
    what we're about to build and why this piece is needed before writing
@@ -31,30 +38,46 @@ fast" at the cost of me not knowing what just happened in my own codebase.
 5. **Propose a git commit.** Suggest a Conventional Commits style message,
    e.g. `feat: add Task mongoose model with project reference`, and remind
    me to run:
-   ```
-   git add .
-   git commit -m "<message>"
-   ```
-   Do not run git commands yourself — I run them.
 
-6. **Propose a notes file.** Suggest a new or updated file under `/notes`
-   named like `NN-topic-name.md` (zero-padded, sequential). Write it for a
-   complete beginner who has never seen this concept before — moderately
-   descriptive: not a one-line reference card, not a textbook chapter.
-   Include:
-   - A plain-language explanation of what the concept/tool is and what
-     problem it actually solves (a few sentences, no unexplained jargon —
-     if you must use a term, define it inline the first time)
-   - Why we needed it in THIS step specifically, tied to TaskFlow
-   - A short, working code example pulled from what we just wrote
-   - 2-3 gotchas, common beginner mistakes, or best practices
-   - Optionally, one sentence linking it to something learned earlier
-   Wait for my confirmation before creating it, unless I say "just create it."
+    ```
+    git add .
+    git commit -m "<message>"
+    ```
 
-7. Do not dump unrelated theory into notes files. If a concept deserves a
+    Do not run git commands yourself — I run them.
+
+6. **Notes files are per PHASE, not per task — effective from Phase 4
+   onward.** (Phases 0-3 already have one notes file per task; leave
+   those exactly as they are, don't rename or merge them.)
+    - On the FIRST task of a new phase, create ONE file:
+      `notes/NN-phase-title.md`, where `NN` is the two-digit phase number
+      and `phase-title` matches the phase name in `PROJECT-ROADMAP.md`
+      (e.g. Phase 4 → `notes/04-data-models.md`). Give it a top-level
+      heading naming the phase.
+    - For every subsequent task completed within that same phase, APPEND
+      a new `##` section to that same file — do not create a new file.
+      Each section still follows the beginner-friendly structure:
+        - Plain-language explanation of what the concept/tool is and the
+          problem it solves (no unexplained jargon — define terms inline)
+        - Why we needed it in THIS task, tied to TaskFlow
+        - A short, working code example pulled from what we just wrote
+        - 2-3 gotchas or common beginner mistakes
+    - Once the phase's last task is committed, the file is considered
+      finished — the next new phase gets its own new file.
+    - Wait for my confirmation before creating or appending, unless I say
+      "just add it."
+
+7. **Update the roadmap checklist.** Once I confirm the task is committed,
+   edit `PROJECT-ROADMAP.md` and check that box (`- [x]`). This is what
+   lets a future bare prompt like "Start Phase 4" work correctly without
+   me re-explaining what's already done — the roadmap file is the single
+   source of truth for progress, not this chat history.
+
+8. Do not dump unrelated theory into notes files. If a concept deserves a
    deep-dive, propose it as a SEPARATE optional notes file and ask first.
 
 ## Coding conventions
+
 - Use `async/await`, not raw `.then()` chains or bare callbacks in app
   code (callbacks are fine when the goal IS to teach the callback pattern).
 - Centralize error handling via Express error-handling middleware; don't
@@ -80,6 +103,7 @@ fast" at the cost of me not knowing what just happened in my own codebase.
   across all endpoints, not just the ones we're actively building.
 
 ## Communication style
+
 - Explain WHY a choice was made, not just WHAT the code does.
 - If there are 2+ reasonable approaches, briefly mention the alternative
   and why you picked the one you did.
@@ -88,6 +112,7 @@ fast" at the cost of me not knowing what just happened in my own codebase.
 - If I ask a question mid-task, answer it before continuing the task.
 
 ## Things to avoid
+
 - Don't scaffold the whole app in one shot "to save time."
 - Don't silently change the project/folder structure — flag it and ask.
 - Don't skip validation or error handling "for simplicity" — this is a
