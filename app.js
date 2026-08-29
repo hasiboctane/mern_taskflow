@@ -8,6 +8,40 @@ const express = require("express");
 
 const app = express();
 
+// Module-level counter shared by the requestCounter middleware below.
+// Like the tasks array, it lives in RAM — resets on server restart.
+let count = 0;
+
+// --- Middleware: requestLogger — runs on EVERY request ----------------------
+// Middleware = a function with (req, res, next). It does its work, then MUST
+// either end the response (req/res) OR call next() to pass control along the
+// chain to the next middleware/route. Called in the order it's registered.
+const requestLogger = (req, res, next) => {
+  console.log(`${new Date().toISOString()} ${req.method} ${req.url}`);
+  next(); // hand control to whatever comes next
+};
+
+// app.use(handler) registers middleware for EVERY request, regardless of
+// path or method — unlike app.get/app.post which match specific routes.
+// ORDER MATTERS: this must be registered BEFORE routes so it runs first.
+app.use(requestLogger);
+
+// --- Middleware: requestCounter — count every incoming request -------------
+const requestCounter = (req, res, next) => {
+  // res.locals is a per-request object for passing data down the chain;
+  // the route handler reads it after us. (res.locals survives to the reply,
+  // so a framework later could auto-send it as response metadata.)
+  res.locals.requestCount = ++count;
+  next();
+};
+app.use(requestCounter);
+
+// --- Route: GET /stats — read the counter to PROVE middleware ran ----------
+// This route reads what the counter middleware attached to res.locals.
+app.get("/stats", (req, res) => {
+  res.json({ totalRequests: res.locals.requestCount });
+});
+
 // --- Route: `GET /` — the original smoke test ---------------------------
 // res.send() writes a string response and ends it.
 app.get("/", (req, res) => {

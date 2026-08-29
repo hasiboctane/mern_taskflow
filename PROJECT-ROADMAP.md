@@ -34,7 +34,7 @@ _(Starter notes file already provided: `notes/00-nodejs-fundamentals.md`)_
 - [x] Install Express, create `app.js`/`server.js`
 - [x] Request/response cycle, `req`/`res` basics
 - [x] Routing basics (`GET`, `POST`, route params, query params)
-- [ ] Middleware concept: `app.use`, order of execution
+- [x] Middleware concept: `app.use`, order of execution
 - [ ] `express.json()` body parsing
 
 ## Phase 3 — MongoDB Connection 🍃
