@@ -55,5 +55,74 @@ app.get("/echo", (req, res) => {
   });
 });
 
+// --- In-memory store (no database yet) -----------------------------------
+// This array is the stand-in for MongoDB until Phase 4. It lives in RAM:
+// it survives across requests while the process is running, but it resets
+// to empty every time the server restarts — exactly the problem a real
+// database (Phase 3/4) solves.
+const tasks = [];
+let nextId = 1;
+
+// --- Route: GET /tasks — list everything in the store --------------------
+app.get("/tasks", (req, res) => {
+  res.json({ count: tasks.length, tasks });
+});
+
+// --- Route: GET /tasks/:id — find one task -------------------------------
+app.get("/tasks/:id", (req, res) => {
+  const id = Number(req.params.id);
+
+  // tasks.find returns undefined when nothing matches.
+  const task = tasks.find((t) => t.id === id);
+  if (!task) {
+    // 404 Not Found — the resource doesn't exist.
+    return res.status(404).json({ error: `Task ${id} not found` });
+  }
+
+  res.json(task);
+});
+
+// --- Route: POST /tasks — create a task ----------------------------------
+// First POST route. The big difference from GET: the data you care about
+// arrives in the REQUEST BODY, not the URL.
+//
+// NOTE: we haven't added express.json() yet (it's a later roadmap item),
+// so req.body is undefined right now. To make POST work today we read the
+// raw request stream by hand — the exact idea express.json() automates.
+app.post("/tasks", (req, res) => {
+  let rawBody = "";
+
+  // req is a readable stream. The 'data' event fires with each chunk as it
+  // arrives; the 'end' event fires once the whole body has been received.
+  req.on("data", (chunk) => {
+    rawBody += chunk;
+  });
+
+  req.on("end", () => {
+    let data;
+    try {
+      // An empty body would make JSON.parse throw, so default to {}.
+      data = JSON.parse(rawBody || "{}");
+    } catch (err) {
+      // Malformed JSON -> 400 Bad Request: the client's fault, not ours.
+      return res.status(400).json({ error: "Request body must be valid JSON" });
+    }
+
+    // Minimal validation before anything touches the store.
+    if (!data.title || typeof data.title !== "string") {
+      return res
+        .status(400)
+        .json({ error: "title (string) is required" });
+    }
+
+    const task = { id: nextId++, title: data.title, done: false };
+    tasks.push(task);
+
+    // 201 Created is the correct status for a successful POST — the
+    // resource was made, and we send it back so the client has the id.
+    res.status(201).json(task);
+  });
+});
+
 // This file doesn't listen on any port — server.js does that.
 module.exports = app;
