@@ -37,7 +37,17 @@ export const validateTaskId = [
   param("id").isMongoId().withMessage("id must be a valid ObjectId"),
 ];
 
-export const validateCreateTask = [
+// The :projectId segment of the NESTED routes (Phase 10) — same idea as
+// validateTaskId, but for the project id in /projects/:projectId/tasks.
+export const validateProjectId = [
+  param("projectId").isMongoId().withMessage("projectId must be a valid ObjectId"),
+];
+
+// Shared BODY field rules for CREATING a task. `project` is deliberately NOT
+// in this base: the flat route (POST /tasks) requires it in the body, while
+// the nested route (POST /projects/:projectId/tasks) takes it from the URL —
+// each composes this base with its own project rule.
+const taskCreateFields = [
   body("title")
     .isString()
     .withMessage("title must be a string")
@@ -49,7 +59,6 @@ export const validateCreateTask = [
     .isString()
     .withMessage("description must be a string")
     .trim(),
-  body("project").isMongoId().withMessage("project must be a valid ObjectId"),
   body("assignee")
     .optional({ values: "null" })
     .isMongoId()
@@ -67,6 +76,16 @@ export const validateCreateTask = [
     .isISO8601()
     .withMessage("dueDate must be a valid date (ISO 8601)"),
 ];
+
+export const validateCreateTask = [
+  ...taskCreateFields,
+  body("project").isMongoId().withMessage("project must be a valid ObjectId"),
+];
+
+// Nested create (Phase 10): the same body fields, but NO project rule —
+// the URL param supplies the project, and the controller gives the URL the
+// final say even if a body value sneaks in.
+export const validateCreateTaskInProject = [...taskCreateFields];
 
 export const validateUpdateTask = [
   // Same field rules as create, but NOTHING is required for an update —

@@ -88,7 +88,7 @@ _(Starter notes file already provided: `notes/00-nodejs-fundamentals.md`)_
 
 ## Phase 10 — Relationships & Population 🍃
 
-- [ ] Nested resource routes (`/projects/:id/tasks`)
+- [x] Nested resource routes (`/projects/:id/tasks`)
 - [ ] `.populate()` for refs (task → assignee, project → members)
 - [ ] Cascading behavior (deleting a project and its tasks)
 

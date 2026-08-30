@@ -8,6 +8,7 @@ import express from "express";
 import tasksRouter from "./routes/tasks.js";
 import authRouter from "./routes/auth.js";
 import usersRouter from "./routes/users.js";
+import projectsRouter from "./routes/projects.js";
 import { errorHandler } from "./middleware/error-handler.js";
 
 const app = express();
@@ -114,6 +115,11 @@ app.use("/auth", authRouter);
 // --- User routes: mounted router (admin-only resource) ----------------------
 // GET /users is guarded INSIDE the router: protect -> authorize("admin").
 app.use("/users", usersRouter);
+
+// --- Project routes: mounted router (nested task routes, Phase 10) ----------
+// /projects/:projectId/tasks — the URL ITSELF expresses that tasks belong to
+// a project, instead of the body naming one (the flat /tasks way).
+app.use("/projects", projectsRouter);
 
 // --- 404 catch-all for unmatched routes — same JSON shape, not HTML ----------
 // When no route matches, this middleware answers. Without it, Express's

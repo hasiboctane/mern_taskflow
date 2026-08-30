@@ -33,8 +33,9 @@ const TASK_FIELDS = [
   "dueDate",
 ];
 
-/** Copy only whitelisted fields off a body, ignoring everything else. */
-function pickTaskFields(body = {}) {
+/** Copy only whitelisted fields off a body, ignoring everything else.
+ * EXPORTED: the nested project routes (Phase 10) reuse the same whitelist. */
+export function pickTaskFields(body = {}) {
   const picked = {};
   for (const field of TASK_FIELDS) {
     if (body[field] !== undefined) picked[field] = body[field];
@@ -163,25 +164,21 @@ function translateSortToSpec(sortParam) {
 }
 
 /**
- * List tasks — membership-scoped (Phase 8), filterable (Phase 9 task 1),
- * sortable (Phase 9 task 2), paginated (Phase 9 task 3).
+ * Build the CLIENT-CONTROLLED query clauses (filters + search) from req.query.
+ * EXPORTED + shared with the nested project routes (Phase 10) so both list
+ * endpoints behave IDENTICALLY. Membership scope is deliberately NOT built
+ * here — the flat route scopes to "all my projects" while the nested route
+ * scopes to "exactly this project", so that clause belongs to the caller.
  */
-export const getTasks = asyncHandler(async (req, res) => {
-  const andClauses = [];
+export function buildTaskQueryClauses(req) {
+  const clauses = [];
 
-  if (req.user.role !== "admin") {
-    const projects = await Project.find({
-      $or: [{ owner: req.user._id }, { members: req.user._id }],
-    }).select("_id");
-    andClauses.push({ project: { $in: projects.map((p) => p._id) } });
-  }
-
-  const { status, priority, assignee, sort, search } = req.query;
+  const { status, priority, assignee, search } = req.query;
   const clientFilter = {};
   if (status) clientFilter.status = status;
   if (priority) clientFilter.priority = priority;
   if (assignee) clientFilter.assignee = assignee;
-  if (Object.keys(clientFilter).length > 0) andClauses.push(clientFilter);
+  if (Object.keys(clientFilter).length > 0) clauses.push(clientFilter);
 
   // --- search (Phase 9, task 4) -----------------------------------------------
   // Case-insensitive SUBSTRING match on title OR description, via Mongo regex.
@@ -200,7 +197,7 @@ export const getTasks = asyncHandler(async (req, res) => {
   const searchTerm = typeof search === "string" ? search.trim() : "";
   if (searchTerm) {
     const escaped = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    andClauses.push({
+    clauses.push({
       $or: [
         { title: { $regex: escaped, $options: "i" } },
         { description: { $regex: escaped, $options: "i" } },
@@ -208,18 +205,30 @@ export const getTasks = asyncHandler(async (req, res) => {
     });
   }
 
+  return clauses;
+}
+
+/**
+ * The shared list engine (Phase 10 extraction): turns visibility CLAUSES
+ * into one filter, then applies sort + pagination + total count (all the
+ * Phase 9 machinery) and returns the page payload. EXPORTED so the nested
+ * project routes run the exact same code path as GET /tasks — one engine,
+ * two entry points, no duplicated query logic to drift apart.
+ */
+export async function queryTaskPage(clauses, req) {
+  // $and:[] matches NOTHING in Mongo, so only add it when there's >1 clause.
   let filter = {};
-  if (andClauses.length === 1) filter = andClauses[0];
-  else if (andClauses.length > 1) filter = { $and: andClauses };
+  if (clauses.length === 1) filter = clauses[0];
+  else if (clauses.length > 1) filter = { $and: clauses };
 
   // --- sorting (whitelisted via validateTaskQuerySort) -----------------------
-  const sortSpec = translateSortToSpec(sort || "-createdAt");
+  const sortSpec = translateSortToSpec(req.query.sort || "-createdAt");
 
   // --- pagination (validated via validateTaskQueryPagination, then CLAMPED) --
   // Defaults: page 1, limit 20. Requests are always clamped to sane bounds —
   // page=0 → 1, limit=0 → 1, limit=99999 → MAX_LIMIT. This is "defense in
-  // depth": even a buggy/direct call to getTasks (bypassing validation) can't
-  // produce a runaway query.
+  // depth": even a buggy/direct call bypassing validation can't produce a
+  // runaway query.
   const MAX_LIMIT = 100;
   // NOTE the Number.isFinite check instead of the tempting `|| default`:
   // Number("0") is 0, which is FALSY in JS, so `Number("0") || 20` would
@@ -265,13 +274,35 @@ export const getTasks = asyncHandler(async (req, res) => {
     tasks = await Task.find(filter).sort(sortSpec.find).skip(skip).limit(limit);
   }
 
-  res.json({
+  return {
     count: tasks.length, // docs in THIS page
     total, // docs matching the filters overall
     page,
     pages: Math.ceil(total / limit), // total pages (0 pages for 0 tasks)
     tasks,
-  });
+  };
+}
+
+/**
+ * List tasks (flat) — membership-scoped (Phase 8), filterable/sortable/
+ * paginated/searchable (Phase 9) via the shared engine. The scope clause is
+ * the ONLY thing that differs from the nested project list (Phase 10):
+ * here it's "tasks in ANY project I belong to", there it's "tasks in THIS
+ * project" — same engine after that.
+ */
+export const getTasks = asyncHandler(async (req, res) => {
+  const clauses = [];
+
+  if (req.user.role !== "admin") {
+    const projects = await Project.find({
+      $or: [{ owner: req.user._id }, { members: req.user._id }],
+    }).select("_id");
+    clauses.push({ project: { $in: projects.map((p) => p._id) } });
+  }
+
+  clauses.push(...buildTaskQueryClauses(req));
+
+  res.json(await queryTaskPage(clauses, req));
 });
 
 /**
