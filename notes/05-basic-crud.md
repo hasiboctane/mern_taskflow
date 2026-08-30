@@ -194,3 +194,59 @@ deleted doc back so the client sees exactly what got removed.
 
 **Next box:** Controller/route separation — the wrap-up that formalizes the
 layout we've already been using (append `## 5` when done).
+
+## 5. Controller/route separation — the wrap-up
+
+### What this task actually was
+
+The create/read/update/delete routes were ALREADY split across
+`routes/tasks.js` (URLs) and `controllers/task-controller.js` (logic) from
+the very first CRUD box. This final box formalizes the pattern and removes
+the repetition the four handlers had accumulated.
+
+The big win: a shared helper extracted the identical
+"bad id → 400, missing → 404, CastError → 400" logic that was copy-pasted
+into get/update/delete:
+
+```js
+async function handleWithTask(req, res, queryFn, respondFn) {
+  const { id } = req.params;
+  if (!isValidObjectId(id)) return sendInvalidId(res, id);
+  try {
+    const task = await queryFn(id);
+    if (!task) return res.status(404).json({ error: `Task ${id} not found` });
+    respondFn(task);
+  } catch (err) {
+    if (err.name === "CastError") return sendInvalidId(res, id);
+    if (err.name === "ValidationError") return res.status(400).json({ error: err.message });
+    throw err;
+  }
+}
+```
+
+Each handler became a one-liner: provide the DB query + the success reply,
+the helper owns the error translation. This is a small taste of what
+Phase 6's centralized error middleware will take even further.
+
+### The architecture (TaskFlow's shape today)
+
+```
+app.js                      -> builds app, mounts routers
+routes/tasks.js             -> URL -> handler mapping only
+controllers/task-controller.js -> business logic + shared id/error helpers
+models/index.js             -> Mongoose models
+```
+
+### Gotchas
+
+- Helpers that take `queryFn`/`respondFn` callbacks are powerful but can
+  obscure flow vs a plain `if` chain. The win is real (no duplication) —
+  just keep the helper's contract one-line documented.
+- `isValidObjectId` here is a regex; Mongoose also ships
+  `mongoose.isValidObjectId()`. Regex + 24-hex is stricter; either is fine
+  as long as it's in ONE place.
+- This refactor is safe because it changed no behavior — always re-run the
+  full CRUD smoke test after extracting helpers.
+
+**Phase 5 complete! 🎉 Next phase:** Phase 6 — Validation & Error Handling
+(centralized error middleware, request validation, consistent error shape).

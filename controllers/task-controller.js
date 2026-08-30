@@ -5,6 +5,51 @@
 
 import { Task } from "../models/index.js";
 
+// --- shared helpers (the DRY principle: don't repeat yourself) --------------
+// These three pieces were copy-pasted across getTask/updateTask/deleteTask.
+// Extracting them is exactly "separation of concerns" applied at function
+// level: one place owns the id-error rules, every handler reuses them.
+
+/**
+ * Check a raw :id param and validate it as a Mongo ObjectId.
+ * - `mongoose.Types.ObjectId.isValid` catches strings like "abc"; but it's
+ *   permissive (accepts 12-char strings), so we also enforce the 24-hex
+ *   shape. Returns true only for a genuine id.
+ */
+function isValidObjectId(id) {
+  return /^[a-f\d]{24}$/i.test(id);
+}
+
+/**
+ * Send a 400 for a malformed id — the shared "your id isn't a valid id" reply.
+ */
+function sendInvalidId(res, id) {
+  return res.status(400).json({ error: `Invalid task id: ${id}` });
+}
+
+/**
+ * Wrap a controller that looks a task up by :id, translating the two
+ * standard failures (bad id → 400, missing → 404) into JSON responses.
+ * - `queryFn(id)` is the DB lookup to run; its result is passed to
+ *   `respondFn(task)` on success.
+ */
+async function handleWithTask(req, res, queryFn, respondFn) {
+  const { id } = req.params;
+  if (!isValidObjectId(id)) return sendInvalidId(res, id);
+
+  try {
+    const task = await queryFn(id);
+    if (!task) return res.status(404).json({ error: `Task ${id} not found` });
+    respondFn(task);
+  } catch (err) {
+    if (err.name === "CastError") return sendInvalidId(res, id);
+    if (err.name === "ValidationError") return res.status(400).json({ error: err.message });
+    throw err;
+  }
+}
+
+// --- route handlers ---------------------------------------------------------
+
 /**
  * Create a task.
  * - Reads input from req.body (already parsed by express.json()).
@@ -54,30 +99,10 @@ export async function getTasks(req, res) {
 /**
  * Get a single task by :id.
  * - Task.findById() queries MongoDB by _id.
- * - Two DIFFERENT failures:
- *     • invalid format id ("abc")  -> Mongoose throws a CastError (400)
- *     • valid format, not in DB    -> findById returns null (404)
- *   We distinguish them so the client gets the right status code.
+ * - The shared handleWithTask helper does the bad-id/missing-id mapping.
  */
-export async function getTask(req, res) {
-  const { id } = req.params;
-
-  try {
-    const task = await Task.findById(id);
-
-    if (!task) {
-      return res.status(404).json({ error: `Task ${id} not found` });
-    }
-
-    res.json(task);
-  } catch (err) {
-    // "abc" (or any non-24-hex string) -> CastError -> 400 Bad Request.
-    if (err.name === "CastError") {
-      return res.status(400).json({ error: `Invalid task id: ${id}` });
-    }
-    throw err;
-  }
-}
+export const getTask = (req, res) =>
+  handleWithTask(req, res, () => Task.findById(req.params.id), (task) => res.json(task));
 
 /**
  * Update a task.
@@ -85,65 +110,34 @@ export async function getTask(req, res) {
  *   applies whatever fields are given, so a full replacement and a partial
  *   merge work with the same call.
  * - `{ returnDocument: "after" }` makes Mongoose RETURN the post-update
- *   document. (This replaces the older `new: true` — same effect, but the
- *   deprecation warning is gone.)
+ *   document.
  * - `runValidators: true` is required for findByIdAndUpdate to run the
- *   schema's `required`/`enum`/etc. validators. (By default, update
- *   operations only run update validators, not schema validators — this
- *   option turns the real ones back on.)
+ *   schema's `required`/`enum`/etc. validators.
  */
-export async function updateTask(req, res) {
-  const { id } = req.params;
-  const updateData = req.body ?? {};
-
-  try {
-    const task = await Task.findByIdAndUpdate(id, updateData, {
-      returnDocument: "after",
-      runValidators: true,
-    });
-
-    if (!task) {
-      return res.status(404).json({ error: `Task ${id} not found` });
-    }
-
-    res.json(task);
-  } catch (err) {
-    if (err.name === "CastError") {
-      return res.status(400).json({ error: `Invalid task id: ${id}` });
-    }
-    if (err.name === "ValidationError") {
-      return res.status(400).json({ error: err.message });
-    }
-    throw err;
-  }
-}
+export const updateTask = (req, res) =>
+  handleWithTask(
+    req,
+    res,
+    (id) =>
+      Task.findByIdAndUpdate(id, req.body ?? {}, {
+        returnDocument: "after",
+        runValidators: true,
+      }),
+    (task) => res.json(task)
+  );
 
 /**
  * Delete a task.
  * - Task.findByIdAndDelete(id) removes the document and returns it (or null
- *   if not found). That returned doc is what we echo back to the client so
- *   they know exactly what got removed.
- * - This is a HARD delete — the document is gone. A soft delete (setting a
- *   `deletedAt` flag + filtering queries) is the alternative when you need
- *   audit history; TaskFlow keeps tasks ephemeral, so hard-delete wins here.
- * - We send 200 + the deleted doc. Many APIs send 204 No Content instead
- *   (no body); 200+payload is friendlier for learning/debugging.
+ *   if not found).
+ * - Hard delete (the doc is gone); soft delete is the alternative for
+ *   audit-history needs.
+ * - Returns 200 + the deleted doc (some APIs send 204 No Content instead).
  */
-export async function deleteTask(req, res) {
-  const { id } = req.params;
-
-  try {
-    const task = await Task.findByIdAndDelete(id);
-
-    if (!task) {
-      return res.status(404).json({ error: `Task ${id} not found` });
-    }
-
-    res.json({ message: `Task ${id} deleted`, task });
-  } catch (err) {
-    if (err.name === "CastError") {
-      return res.status(400).json({ error: `Invalid task id: ${id}` });
-    }
-    throw err;
-  }
-}
+export const deleteTask = (req, res) =>
+  handleWithTask(
+    req,
+    res,
+    (id) => Task.findByIdAndDelete(id),
+    (task) => res.json({ message: `Task ${task._id} deleted`, task })
+  );

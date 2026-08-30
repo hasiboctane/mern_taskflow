@@ -57,7 +57,7 @@ _(Starter notes file already provided: `notes/00-nodejs-fundamentals.md`)_
 - [x] `GET /tasks` / `GET /tasks/:id` — read
 - [x] `PUT /tasks/:id` / `PATCH /tasks/:id` — update
 - [x] `DELETE /tasks/:id` — delete
-- [ ] Controller/route separation
+- [x] Controller/route separation
 
 ## Phase 6 — Validation & Error Handling
 

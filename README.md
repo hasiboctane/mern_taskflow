@@ -3,10 +3,10 @@
 A Trello/Asana-style task & project manager, built step by step to learn the
 MERN stack (MongoDB, Express, React, Node.js).
 
-> **Status:** Phase 4 — data models complete. All four Mongoose models (User,
-> Project, Task, Comment) have validation, defaults, `ref` relationships, and
-> auto timestamps; a `models/index.js` aggregator is in place.
-> See `PROJECT-ROADMAP.md` for the full plan.
+> **Status:** Phase 5 — basic CRUD complete. All task routes (`POST`, `GET`,
+> `GET/:id`, `PUT`, `PATCH`, `DELETE`) are MongoDB-backed via the `Task` model
+> with a clean **routes/ → controllers/** separation and shared id/error
+> handling. See `PROJECT-ROADMAP.md` for the full plan.
 
 ## Prerequisites
 
