@@ -3,7 +3,7 @@
 // routes — and this file alone knows how to talk to the database. Any
 // other module who needs to connect can just call connectDB().
 
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 // A reusable place for the connection string. We read it from process.env
 // (populated by dotenv in server.js). No hardcoded credentials here.
@@ -65,4 +65,4 @@ async function disconnectDB() {
   console.log("MongoDB disconnected.");
 }
 
-module.exports = { connectDB, disconnectDB };
+export { connectDB, disconnectDB };

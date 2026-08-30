@@ -2,7 +2,7 @@
 
 A Trello/Asana-style task & project manager, built step by step to learn
 the MERN stack. Each checkbox = one Cline session = one git commit = one
-notes file (per `.clinerules`).
+notes file (per Phase, `.clinerules`).
 
 Legend: 🟢 Node.js 🟡 Express 🍃 MongoDB/Mongoose ⚛️ React 🔐 Security
 

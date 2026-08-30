@@ -1,7 +1,7 @@
 // models/user.js — the User collection's "blueprint" lives here.
 // Phase 4's first task: a Mongoose schema for User.
 
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 // A Schema describes ONE document's shape: fields, types, validation,
 // defaults. Mongoose enforces it on every write to the "users" collection.
@@ -45,4 +45,4 @@ const userSchema = new mongoose.Schema({
 // Register & export the model. The string "User" is the model name; Mongoose
 // talks to the "users" collection (lowercased + pluralized) in MongoDB.
 // The .gitkeep placeholder in models/ can now be deleted — this is real code.
-module.exports = mongoose.model("User", userSchema);
+export default mongoose.model("User", userSchema);

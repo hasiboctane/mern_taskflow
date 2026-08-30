@@ -1,12 +1,14 @@
 // models/index.js — one place to import every model.
-// Instead of juggling four separate requires throughout the app,
+// Instead of juggling four separate imports throughout the app,
 // controllers (Phase 5) can write:
-//   const { User, Project, Task, Comment } = require("../models");
-// This is the standard Mongoose pattern for a growing model folder.
+//   import { User, Project, Task, Comment } from "../models/index.js";
+// Note: ESM requires the FULL file path including the .js extension —
+// unlike CommonJS, a bare `require("./models")` won't auto-resolve to
+// index.js anymore.
 
-const User = require("./user");
-const Project = require("./project");
-const Task = require("./task");
-const Comment = require("./comment");
+import User from "./user.js";
+import Project from "./project.js";
+import Task from "./task.js";
+import Comment from "./comment.js";
 
-module.exports = { User, Project, Task, Comment };
+export { User, Project, Task, Comment };

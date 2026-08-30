@@ -2,7 +2,7 @@
 // Phase 4, task 3. Uses the same `ref` pattern as Project (notes/04 §2)
 // plus two new kinds of schema field: Date, and richer enums.
 
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 const taskSchema = new mongoose.Schema({
   title: {
@@ -58,4 +58,4 @@ const taskSchema = new mongoose.Schema({
   timestamps: true,
 });
 
-module.exports = mongoose.model("Task", taskSchema);
+export default mongoose.model("Task", taskSchema);

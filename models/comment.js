@@ -3,7 +3,7 @@
 //   Comment -> Task -> Project -> User
 // (a comment belongs to a task, which belongs to a project, owned by a user)
 
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 const commentSchema = new mongoose.Schema({
   // Which task this comment is attached to (a ref to Task).
@@ -32,4 +32,4 @@ const commentSchema = new mongoose.Schema({
   timestamps: true,
 });
 
-module.exports = mongoose.model("Comment", commentSchema);
+export default mongoose.model("Comment", commentSchema);

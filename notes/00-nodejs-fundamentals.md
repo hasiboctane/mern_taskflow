@@ -20,10 +20,10 @@ const { add } = require("./math");
 console.log(add(2, 3)); // 5
 ```
 
-Gotcha: `require` caches modules — the file only runs once, even if
-required from multiple places. Newer Node also supports ES modules
-(`import`/`export`) if `"type": "module"` is set in `package.json`, but
-this project uses CommonJS to keep things simple while learning.
+This project used CommonJS for the early learning phases (0-3) to keep
+the module system itself simple while everything else was new, then
+switched to ES Modules (`import`/`export`) once the basics were solid —
+see the notes file for that migration for why and what changed.
 
 ## 2. `fs` — File System
 

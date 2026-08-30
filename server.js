@@ -1,14 +1,16 @@
 // server.js — the entry point. Both the "main" field and the "dev"
 // script in package.json point here. Its only job: load env vars,
 // build the app (from app.js), connect to the database, then listen.
+//
+// ORDER MATTERS: ESM evaluates imported modules before this file's own body,
+// in import order. Config/env.js must be imported FIRST so dotenv.config()
+// runs before config/db.js reads process.env at load time.
 
-// Loads .env into process.env. Without a .env file it does nothing and
-// the app still runs on the default PORT below — no crash.
-// { quiet: true } stops dotenv v17 from printing its own banner/tips.
-require("dotenv").config({ quiet: true });
+// Loads .env into process.env (side-effect module, see config/env.js).
+import "./config/env.js";
 
-const app = require("./app");
-const { connectDB, disconnectDB } = require("./config/db");
+import app from "./app.js";
+import { connectDB, disconnectDB } from "./config/db.js";
 
 // process.env.PORT || 5000 -> use .env's PORT when present, else 5000.
 const PORT = process.env.PORT || 5000;

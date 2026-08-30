@@ -4,7 +4,7 @@
 // actually opening a network port. "Build the app" vs "run the server"
 // are two different jobs, each owning one file.
 
-const express = require("express");
+import express from "express";
 
 const app = express();
 
@@ -145,4 +145,4 @@ app.post("/tasks", (req, res) => {
 });
 
 // This file doesn't listen on any port — server.js does that.
-module.exports = app;
+export default app;

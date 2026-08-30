@@ -101,6 +101,11 @@ fast" at the cost of me not knowing what just happened in my own codebase.
   phase adds a new setup step (new env var, new script, etc.).
 - Use a consistent, documented shape for every API response and error
   across all endpoints, not just the ones we're actively building.
+- Module system: this project uses ES Modules (`import`/`export`),
+  `package.json` has `"type": "module"`. Don't generate CommonJS
+  (`require`/`module.exports`) in new code — the one exception is the
+  Phase 0 notes file, which intentionally documents CommonJS as the
+  concept being taught at that point and should not be changed.
 
 ## Testing conventions
 
