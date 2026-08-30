@@ -180,3 +180,18 @@ export const validateTaskQueryPagination = [
     .isInt()
     .withMessage("limit must be an integer"),
 ];
+
+// --- search (Phase 9, task 4) -----------------------------------------------
+// Only shape checks here: it must be a string of sane length. The controller
+// owns the actual matching semantics (regex escaping, which fields to search).
+// `.trim()` normalizes "  deploy  " -> "deploy"; an all-whitespace value
+// becomes "" and the controller ignores it (same as absent).
+export const validateTaskQuerySearch = [
+  query("search")
+    .optional()
+    .isString()
+    .withMessage("search must be a string")
+    .trim()
+    .isLength({ max: 100 })
+    .withMessage("search must be at most 100 characters"),
+];

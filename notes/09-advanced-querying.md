@@ -187,14 +187,14 @@ res.json({
 ```
 
 The clamping contract: out-of-range values (page=0, limit=99999) are CLAMPED
-to sane bounds rather than rejected � a slightly-too-big request should get a
+to sane bounds rather than rejected — a slightly-too-big request should get a
 sane page of data, not a 400. Only non-integer garbage (page=abc) gets 400,
 from the validator chain in middleware/validate.js.
 
 ### Gotchas
 
 1. **Two layers must agree.** Our first version had the validator rejecting
-   `limit>100` with 400 while the controller was written to clamp it � the
+   `limit>100` with 400 while the controller was written to clamp it — the
    clamp code NEVER RAN because the stricter layer (validation) wins first.
    When you have validation + sanitization layers, the contract between them
    must be explicit: validator rejects garbage, controller owns range.
@@ -206,8 +206,66 @@ from the validator chain in middleware/validate.js.
    docs). Fine at TaskFlow scale; the production alternative is cursor-based
    pagination (`?after=<lastId>`), which we noted for the future.
 
-4. **Both query branches need the same pagination** � the priority sort uses
+4. **Both query branches need the same pagination** — the priority sort uses
    an aggregation pipeline, so its `$skip`/`$limit` live INSIDE the pipeline,
    not on a `.skip()/.limit()` cursor.
 
-**Next up:** Search � `?search=` text matching on title/description.
+## 4. Search (`?search=` substring matching)
+
+The last Phase 9 feature: a `search` query param matching task titles AND
+descriptions, case-insensitively — combining with filters, sort, pagination.
+
+### The tool: a case-insensitive regex
+
+`$options: "i"` tells MongoDB to apply a regex case-insensitively against
+both fields:
+
+```js
+// controller (getTasks)
+const searchTerm = typeof search === "string" ? search.trim() : "";
+if (searchTerm) {
+  const escaped = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const rx = new RegExp(escaped, "i");
+  clauses.push({ $or: [{ title: rx }, { description: rx }] });
+}
+```
+
+### THE security rule: never interpolate user input into a regex raw
+
+`?search=.*` would match everything (a wildcard), and `?search=(` would
+throw a regex error and crash the request. The `.replace()` escapes every
+regex metacharacter first, so `.*` becomes the *literal* string `.*`.
+This is to regex what SQL parameterization is to SQL injection.
+
+### The Express 5 gotcha that bit us (a FAIL test caught it)
+
+The validator chain `.trim()`s the search param — but express-validator
+sanitizers mutate `req.query`, and Express 5 re-parses `req.query` on
+every access, so sanitizer mutations may NOT persist to the controller.
+A whitespace-only search (`"   "`) reached the controller un-trimmed,
+became a regex of spaces, and matched nothing. **Fix: trim in the
+controller too.** Defense in depth: re-normalize at the point of use.
+
+Search is just another `$and` clause — it intersects with the membership
+scope and filters (stranger searching "deploy" still finds nothing),
+validates length (max 100 chars, else 400), and combines with pagination
+(`total` reflects the search, not the whole collection).
+
+### Verified live (17/17)
+
+Substring across titles (case-insensitive), description-only matches,
+no-match → count 0, `search=(` → 200 not 500 (escaped), `search=.*` →
+0 results (not a wildcard), search+filter intersect both ways,
+search+pagination (`total` stays 2), stranger scoped out, 101-char → 400,
+whitespace-only ignored, phrase with encoded space.
+
+### Gotchas
+
+- Regex search can't use an index efficiently — fine at TaskFlow scale;
+  real full-text needs `$text` / Atlas Search (future optimization).
+- `$or` inside `$and`: the `$or` matches EITHER field; the surrounding
+  `$and` still intersects it with scope + filters.
+- Escape BEFORE constructing the RegExp — never the other way round.
+
+**Next up:** Phase 10 — Aggregations & Population 🍃
+

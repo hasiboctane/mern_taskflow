@@ -176,12 +176,37 @@ export const getTasks = asyncHandler(async (req, res) => {
     andClauses.push({ project: { $in: projects.map((p) => p._id) } });
   }
 
-  const { status, priority, assignee, sort } = req.query;
+  const { status, priority, assignee, sort, search } = req.query;
   const clientFilter = {};
   if (status) clientFilter.status = status;
   if (priority) clientFilter.priority = priority;
   if (assignee) clientFilter.assignee = assignee;
   if (Object.keys(clientFilter).length > 0) andClauses.push(clientFilter);
+
+  // --- search (Phase 9, task 4) -----------------------------------------------
+  // Case-insensitive SUBSTRING match on title OR description, via Mongo regex.
+  // Chosen over a $text index because TaskFlow is small and users expect
+  // substring matching ("deplo" finds "deployment"); a text index matches
+  // whole words and needs a collection index — noted as the at-scale upgrade.
+  // SECURITY: the search term is USER INPUT. Interpolated raw, a term like
+  // ".*" or "(" would widen the match or throw a regex error — so we escape
+  // every regex metacharacter first.
+  // NOTE we trim HERE, in the controller, even though the validator also
+  // trims: express-validator sanitizers mutate req.query, but Express 5
+  // re-parses req.query on every access, so sanitizer mutations may NOT
+  // persist. Never trust that upstream sanitization reached you — a
+  // whitespace-only search ("   ") must mean "no search", not a regex
+  // of spaces that matches nothing.
+  const searchTerm = typeof search === "string" ? search.trim() : "";
+  if (searchTerm) {
+    const escaped = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    andClauses.push({
+      $or: [
+        { title: { $regex: escaped, $options: "i" } },
+        { description: { $regex: escaped, $options: "i" } },
+      ],
+    });
+  }
 
   let filter = {};
   if (andClauses.length === 1) filter = andClauses[0];
