@@ -4,7 +4,7 @@
 // here is relative to that mount ("/" -> "/tasks").
 
 import { Router } from "express";
-import { createTask, getTasks, getTask } from "../controllers/task-controller.js";
+import { createTask, getTasks, getTask, updateTask } from "../controllers/task-controller.js";
 
 const router = Router();
 
@@ -14,5 +14,9 @@ router.post("/", createTask);
 router.get("/", getTasks);
 // GET /tasks/:id — get one task
 router.get("/:id", getTask);
+// PUT /tasks/:id — full replace (all fields expected)
+router.put("/:id", updateTask);
+// PATCH /tasks/:id — partial update (only provided fields)
+router.patch("/:id", updateTask);
 
 export default router;

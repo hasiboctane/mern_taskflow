@@ -78,3 +78,42 @@ export async function getTask(req, res) {
     throw err;
   }
 }
+
+/**
+ * Update a task.
+ * - Handles BOTH PUT (replace) and PATCH (partial) semantics: findByIdAndUpdate
+ *   applies whatever fields are given, so a full replacement and a partial
+ *   merge work with the same call.
+ * - `{ returnDocument: "after" }` makes Mongoose RETURN the post-update
+ *   document. (This replaces the older `new: true` — same effect, but the
+ *   deprecation warning is gone.)
+ * - `runValidators: true` is required for findByIdAndUpdate to run the
+ *   schema's `required`/`enum`/etc. validators. (By default, update
+ *   operations only run update validators, not schema validators — this
+ *   option turns the real ones back on.)
+ */
+export async function updateTask(req, res) {
+  const { id } = req.params;
+  const updateData = req.body ?? {};
+
+  try {
+    const task = await Task.findByIdAndUpdate(id, updateData, {
+      returnDocument: "after",
+      runValidators: true,
+    });
+
+    if (!task) {
+      return res.status(404).json({ error: `Task ${id} not found` });
+    }
+
+    res.json(task);
+  } catch (err) {
+    if (err.name === "CastError") {
+      return res.status(400).json({ error: `Invalid task id: ${id}` });
+    }
+    if (err.name === "ValidationError") {
+      return res.status(400).json({ error: err.message });
+    }
+    throw err;
+  }
+}
