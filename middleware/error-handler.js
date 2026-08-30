@@ -18,6 +18,13 @@ function errorStatus(err) {
   // Schema validation (required/enum/etc. from Phase 4 models)
   if (err.name === "ValidationError") return 400;
 
+  // Request validation (express-validator) — we set err.status when
+  // forwarding it from middleware/validate.js
+  if (err.validationErrors) return 400;
+
+  // Explicit status set by app code (e.g. middleware/validate.js)
+  if (err.status) return err.status;
+
   // Duplicate unique key — Mongo error code 11000 (e.g. duplicate email)
   if (err.name === "MongoServerError" && err.code === 11000) return 409;
 
@@ -48,6 +55,15 @@ export function errorHandler(err, req, res, next) {
           : err.message,
     },
   };
+
+  // For request-validation failures, attach the list of every field error
+  // (formatted as { field, message }) so the client can fix all at once.
+  if (err.validationErrors) {
+    body.error.fields = err.validationErrors.map((e) => ({
+      field: e.path,
+      message: e.msg,
+    }));
+  }
 
   // Only attach the stack in development — never in production.
   if (status >= 500 && process.env.NODE_ENV !== "production") {

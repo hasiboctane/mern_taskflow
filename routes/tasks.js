@@ -5,20 +5,26 @@
 
 import { Router } from "express";
 import { createTask, getTasks, getTask, updateTask, deleteTask } from "../controllers/task-controller.js";
+import {
+  handleValidationErrors,
+  validateCreateTask,
+  validateUpdateTask,
+  validateTaskId,
+} from "../middleware/validate.js";
 
 const router = Router();
 
-// POST /tasks — create a task (handled by the controller's createTask)
-router.post("/", createTask);
+// POST /tasks — create a task (validated first, then controller)
+router.post("/", validateCreateTask, handleValidationErrors, createTask);
 // GET /tasks — list tasks
 router.get("/", getTasks);
-// GET /tasks/:id — get one task
-router.get("/:id", getTask);
-// PUT /tasks/:id — full replace (all fields expected)
-router.put("/:id", updateTask);
-// PATCH /tasks/:id — partial update (only provided fields)
-router.patch("/:id", updateTask);
-// DELETE /tasks/:id — delete
-router.delete("/:id", deleteTask);
+// GET /tasks/:id — get one task (validate the id param first)
+router.get("/:id", validateTaskId, handleValidationErrors, getTask);
+// PUT /tasks/:id — full replace (validate id + provided fields)
+router.put("/:id", validateTaskId, validateUpdateTask, handleValidationErrors, updateTask);
+// PATCH /tasks/:id — partial update (validate id + provided fields)
+router.patch("/:id", validateTaskId, validateUpdateTask, handleValidationErrors, updateTask);
+// DELETE /tasks/:id — delete (validate the id param first)
+router.delete("/:id", validateTaskId, handleValidationErrors, deleteTask);
 
 export default router;

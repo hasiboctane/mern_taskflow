@@ -1,0 +1,100 @@
+// middleware/validate.js — request validation using express-validator.
+//
+// express-validator lets us DECLARE rules for each field/param as an array of
+// middleware. Any rule that fails records an error on the request (it does
+// NOT respond — the shared handleValidationErrors below reads them AFTER the
+// chains run). This validates input BEFORE it reaches the database/controller,
+// so a controller can trust its inputs (".clinerules" hard requirement).
+
+import { body, param, validationResult } from "express-validator";
+
+/**
+ * Run after a validation-chain array. If any rule failed, build a 400 error
+ * and forward it to the centralized error handler (Express skips the route
+ * handler). Otherwise call next() and let the controller run.
+ */
+export function handleValidationErrors(req, res, next) {
+  const errors = validationResult(req);
+  if (errors.isEmpty()) return next();
+
+  // Bundle the FIRST failure's message as the headline, and keep ALL field
+  // errors in `fields` so the client can fix everything in one round trip.
+  const first = errors.array()[0];
+  const err = new Error(first.msg);
+  err.status = 400;
+  err.validationErrors = errors.array();
+  next(err); // -> middleware/error-handler.js
+}
+
+// --- validation chains for the Task resource ------------------------------
+// Each is an array of middleware. `.optional({ values: "null" })` means the
+// field passes if missing OR explicitly null (our model defaults allow null
+// for assignee/dueDate). `.optional()` (no arg) means only missing/undefined
+// passes; an empty string is NOT ignored.
+
+export const validateTaskId = [
+  // A 24-char Mongo ObjectId is required in the URL.
+  param("id").isMongoId().withMessage("id must be a valid ObjectId"),
+];
+
+export const validateCreateTask = [
+  body("title")
+    .isString()
+    .withMessage("title must be a string")
+    .trim()
+    .notEmpty()
+    .withMessage("title is required"),
+  body("description")
+    .optional()
+    .isString()
+    .withMessage("description must be a string")
+    .trim(),
+  body("project").isMongoId().withMessage("project must be a valid ObjectId"),
+  body("assignee")
+    .optional({ values: "null" })
+    .isMongoId()
+    .withMessage("assignee must be a valid ObjectId"),
+  body("status")
+    .optional()
+    .isIn(["todo", "in-progress", "done"])
+    .withMessage("status must be one of: todo, in-progress, done"),
+  body("priority")
+    .optional()
+    .isIn(["low", "medium", "high"])
+    .withMessage("priority must be one of: low, medium, high"),
+  body("dueDate")
+    .optional({ values: "null" })
+    .isISO8601()
+    .withMessage("dueDate must be a valid date (ISO 8601)"),
+];
+
+export const validateUpdateTask = [
+  // Same field rules as create, but NOTHING is required for an update —
+  // PUT the whole resource or PATCH just a couple fields; either way only
+  // provided fields are checked.
+  body("title")
+    .optional()
+    .isString()
+    .withMessage("title must be a string")
+    .trim()
+    .notEmpty()
+    .withMessage("title must not be empty"),
+  body("description").optional().isString().withMessage("description must be a string").trim(),
+  body("project").optional().isMongoId().withMessage("project must be a valid ObjectId"),
+  body("assignee")
+    .optional({ values: "null" })
+    .isMongoId()
+    .withMessage("assignee must be a valid ObjectId"),
+  body("status")
+    .optional()
+    .isIn(["todo", "in-progress", "done"])
+    .withMessage("status must be one of: todo, in-progress, done"),
+  body("priority")
+    .optional()
+    .isIn(["low", "medium", "high"])
+    .withMessage("priority must be one of: low, medium, high"),
+  body("dueDate")
+    .optional({ values: "null" })
+    .isISO8601()
+    .withMessage("dueDate must be a valid date (ISO 8601)"),
+];

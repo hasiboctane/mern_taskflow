@@ -77,3 +77,78 @@ proven.
 
 **Next box:** Request validation (`express-validator` or `zod`) — append
 `## 2` when done.
+
+## 2. Request validation with express-validator
+
+### Why validate before the controller
+
+Before this task, a bad body reached the controller and was rejected lazily by
+Mongoose at `Task.create()` — after routing, one error at a time. Request
+validation flips this: middleware runs FIRST, checks every field/param against
+declared rules, and short-circuits a bad request with a clean 400 listing
+EVERY problem at once. Controllers can then trust their inputs.
+
+### The pattern (declarative chains + one runner)
+
+```js
+// middleware/validate.js
+export const validateCreateTask = [
+  body("title").isString().withMessage("title must be a string")
+               .trim().notEmpty().withMessage("title is required"),
+  body("project").isMongoId().withMessage("project must be a valid ObjectId"),
+  body("status").optional()
+    .isIn(["todo", "in-progress", "done"])
+    .withMessage("status must be one of: todo, in-progress, done"),
+  // ...
+];
+
+export function handleValidationErrors(req, res, next) {
+  const errors = validationResult(req);          // collected from the chains
+  if (errors.isEmpty()) return next();           // all good -> controller
+  const err = new Error(errors.array()[0].msg);  // headline = first failure
+  err.status = 400;
+  err.validationErrors = errors.array();         // ALL field errors
+  return next(err);                              // -> centralized error handler
+}
+```
+
+Routes mount the chain, then the runner, then the controller:
+```js
+router.post("/", validateCreateTask, handleValidationErrors, createTask);
+```
+
+### Every field error, one response
+
+The empty-body POST `{}` returned a single 400 with `fields` listing BOTH
+`title` errors AND the missing `project` — the client fixes everything in one
+round trip, instead of one nagging error at a time.
+
+### Our error shape now includes fields
+
+```json
+{ "success": false, "error": { "code": 400, "message": "...",
+  "fields": [ { "field": "title", "message": "..." } ] } }
+```
+
+- `message` = first failure (headline)
+- `fields` = every { field, message } pair (full detail)
+
+### Why express-validator over zod
+
+We chose `express-validator` because it's PURPOSE-BUILT for Express routes —
+chains ARE middleware, so they slot into the route array you already know,
+with no extra bridge. (zod is a generic schema library — powerful, but needs
+extra glue to turn parse failures into Express responses.) Both are valid;
+this one matches the codebase's middleware-first shape.
+
+### Gotchas
+
+- `.optional()` treats only missing/`undefined` as passed; an empty string
+  still runs the rules. `{ values: "null" }` also allows explicit `null`
+  (needed for our `assignee`/`dueDate` model defaults that accept null).
+- Forgetting `handleValidationErrors` after the chain = the 400 never fires,
+  and the ORIGINAL (unvalidated) input hits your controller.
+- A validation error is a CLIENT 400, not a `next(err)` crash — unless you
+  forget the `handleValidationErrors` middleware or `.optional()` rules.
+
+**Next box:** Consistent API error response shape — append `## 3` when done.
