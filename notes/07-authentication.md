@@ -105,3 +105,64 @@ Gotchas:
   `protect` middleware (next task) will catch.
 - Short expiry + no refresh strategy = users get logged out; "7d" is a
   learning-friendly compromise.
+
+## 3. Centralizing JWT issuing and verification (`config/jwt.js`)
+
+Covers: why sign/verify belong in ONE module, and the failure modes of
+`jwt.verify` (expired vs invalid).
+
+### The problem it solves
+
+Task 2 inlined `jwt.sign` in the controller. The moment `protect`
+(next box) also needs token logic, we'd have the secret read in two
+files — a recipe for drift. So: `config/jwt.js` owns `signToken()` and
+`verifyToken()`; controllers and middleware both import from there.
+
+```js
+// config/jwt.js — the whole token story in one file
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) { console.error("FATAL..."); process.exit(1); }
+
+function signToken(user) {
+  return jwt.sign({ id: user._id.toString(), role: user.role },
+    JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || "7d" });
+}
+
+function verifyToken(token) {
+  try { return jwt.verify(token, JWT_SECRET); }
+  catch (err) {
+    if (err instanceof jwt.TokenExpiredError) throw new ApiError(401, "Token expired");
+    throw new ApiError(401, "Invalid token");
+  }
+}
+```
+
+Note the startup guard: a missing `JWT_SECRET` kills the process at
+boot — the same fail-fast idea as `config/db.js`.
+
+### The two failure modes of `jwt.verify`
+
+- `TokenExpiredError` — token was valid but its `exp` claim passed.
+- `JsonWebTokenError` — bad signature, malformed string, or signed with
+  a different secret (e.g. after a secret rotation).
+
+Both become `401` ApiErrors with distinct messages — the client's
+recovery action is the same (log in again), but distinct messages make
+debugging sane. These flow into the Phase 6 error handler, so the
+response shape stays consistent for free.
+
+### Payload reminder
+
+`signToken` puts only `{ id, role }` in the payload. A JWT payload is
+base64-encoded, not encrypted — anyone with the token can decode and
+read it. The signature only proves it wasn't modified.
+
+Gotchas:
+- Imports are hoisted: a script using `config/jwt.js` standalone must
+  load dotenv FIRST (e.g. `import "dotenv/config"` or our
+  `config/env.js`), or `JWT_SECRET` is undefined at module-load time.
+- Don't verify tokens at every opportunity "for safety" — verify once
+  in middleware, attach the result to `req`, and trust it downstream.
+- Changing `JWT_SECRET` instantly invalidates ALL outstanding tokens
+  (users get logged out) — sometimes that's exactly what you want.
+

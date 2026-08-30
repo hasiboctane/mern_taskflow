@@ -3,26 +3,12 @@
 // signed token on success. The client sends that token back on future
 // requests; the `protect` middleware (Phase 7 box 4) verifies it.
 
-import jwt from "jsonwebtoken";
 import { User } from "../models/index.js";
 import { ApiError } from "../middleware/error-handler.js";
 import { asyncHandler } from "../middleware/async-handler.js";
-
-// Reuse this token TTL everywhere a token is issued.
-const TOKEN_EXPIRY = "7d";
-
-/**
- * Create a signed JWT for a user. Payload holds the user's id + role —
- * deliberately minimal: tokens can be read by anyone (only the signature is
- * secret), so NEVER put passwords (or other secrets) in here.
- */
-function signToken(user) {
-  return jwt.sign(
-    { id: user._id.toString(), role: user.role },
-    process.env.JWT_SECRET, // from .env (dotenv loaded in server.js)
-    { expiresIn: TOKEN_EXPIRY }
-  );
-}
+// Signing lives in config/jwt.js now — one place owns SECRET + expiry,
+// and the upcoming `protect` middleware will import verifyToken from there.
+import { signToken } from "../config/jwt.js";
 
 /**
  * Strip the password hash before sending a user to the client.
