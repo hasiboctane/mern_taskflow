@@ -139,20 +139,36 @@ export const createTask = asyncHandler(async (req, res) => {
  * owns or belongs to, then fetch only tasks inside them. Admins skip the
  * scoping and see everything. (Filtering/sorting/pagination: Phase 9.)
  */
+// --- sort helper (Phase 9, task 2) -------------------------------------------
+// translateSortToSpec: takes a WHITELISTED sort string ("-createdAt") and
+// returns a Mongoose sort object ({ createdAt: -1 }). Used by getTasks.
+// `priority` is special: the enum values (low/medium/high) sort wrongly
+// alphabetically (high < low < medium), so we sort by a numeric weight via
+// a small aggregation instead of find().sort(). Everything else uses the
+// fast, indexed-friendly find().sort() path.
+function translateSortToSpec(sortParam) {
+  const descending = sortParam.startsWith("-");
+  const key = descending ? sortParam.slice(1) : sortParam;
+  const dir = descending ? -1 : 1;
+
+  // createdAt / dueDate / title sort directly on the schema field.
+  if (["createdAt", "dueDate", "title"].includes(key)) {
+    return { find: { [key]: dir } };
+  }
+  // priority -> needs numeric weighting (handled with an aggregation).
+  if (key === "priority") {
+    return { priority: { dir } };
+  }
+  return { find: {} }; // unreachable: whitelist already rejects unknown keys
+}
+
 /**
- * List tasks — scoped to membership (Phase 8) + filterable (Phase 9).
- *
- * Two filter layers, merged with $and:
- * 1. The membership scope — projects this user owns/belongs to (admins see
- *    everything). This layer is NOT influenced by the client.
- * 2. The client's chosen filters (?status=&priority=&assignee=), validated
- *    by validateTaskQuery and picked field-by-field (whitelist — a client
- *    can only NARROW what it sees, never widen it).
+ * List tasks — membership-scoped (Phase 8), filterable (Phase 9 task 1),
+ * sortable (Phase 9 task 2).
  */
 export const getTasks = asyncHandler(async (req, res) => {
   const andClauses = [];
 
-  // Layer 1: membership scope (unchanged from Phase 8)
   if (req.user.role !== "admin") {
     const projects = await Project.find({
       $or: [{ owner: req.user._id }, { members: req.user._id }],
@@ -160,22 +176,51 @@ export const getTasks = asyncHandler(async (req, res) => {
     andClauses.push({ project: { $in: projects.map((p) => p._id) } });
   }
 
-  // Layer 2: client filters — ONLY whitelisted keys, ONLY when provided.
-  const { status, priority, assignee } = req.query;
+  const { status, priority, assignee, sort } = req.query;
   const clientFilter = {};
   if (status) clientFilter.status = status;
   if (priority) clientFilter.priority = priority;
   if (assignee) clientFilter.assignee = assignee;
   if (Object.keys(clientFilter).length > 0) andClauses.push(clientFilter);
 
-  // $and of zero clauses would be invalid-ish (empty {} is fine, but $and:[]
-  // matches nothing) — only add it when we actually built clauses. One clause
-  // can be used directly; two or more need $and to combine them.
   let filter = {};
   if (andClauses.length === 1) filter = andClauses[0];
   else if (andClauses.length > 1) filter = { $and: andClauses };
 
-  const tasks = await Task.find(filter);
+  // Apply the whitelisted sort (default: newest first). `sort` is undefined
+  // when the client sent no sort param → createdAt descending is the default.
+  const sortSpec = translateSortToSpec(sort || "-createdAt");
+
+  let tasks;
+  if (sortSpec.priority) {
+    // Priority sort: rank low=1, medium=2, high=3, then order by that rank.
+    // Aggregation pipeline — a different (more powerful) Mongoose API:
+    //   $match filters like find(), $addFields adds a computed field,
+    //   $sort orders by it. We then drop the temp field from the output.
+    const ranked = await Task.aggregate([
+      { $match: filter },
+      {
+        $addFields: {
+          __rank: {
+            $switch: {
+              branches: [
+                { case: { $eq: ["$priority", "low"] }, then: 1 },
+                { case: { $eq: ["$priority", "medium"] }, then: 2 },
+                { case: { $eq: ["$priority", "high"] }, then: 3 },
+              ],
+              default: 0, // safety: unset priority sorts first
+            },
+          },
+        },
+      },
+      { $sort: { __rank: sortSpec.priority.dir } },
+    ]);
+    // Strip the temp field from every doc before sending.
+    tasks = ranked.map(({ __rank, ...t }) => t);
+  } else {
+    tasks = await Task.find(filter).sort(sortSpec.find);
+  }
+
   res.json({ count: tasks.length, tasks });
 });
 

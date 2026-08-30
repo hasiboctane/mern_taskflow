@@ -146,3 +146,17 @@ export const validateTaskQuery = [
     .isMongoId()
     .withMessage("assignee filter must be a valid ObjectId"),
 ];
+
+// --- validation chains for GET /tasks sort (Phase 9: sorting) ----------------
+// Only the keys listed below are allowed — this is BOTH the validation AND
+// the whitelist. A client can never inject an arbitrary sort key into
+// Mongo (classic injection: `?sort=password` would otherwise let anyone
+// force server-side sort by any field). Unknown sort → 400.
+export const validateTaskQuerySort = [
+  query("sort")
+    .optional()
+    .isIn(["createdAt", "-createdAt", "dueDate", "-dueDate", "title", "-title", "priority", "-priority"])
+    .withMessage(
+      "sort must be one of: createdAt, -createdAt, dueDate, -dueDate, title, -title, priority, -priority"
+    ),
+];

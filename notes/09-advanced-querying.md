@@ -72,3 +72,72 @@ Gotchas:
   be a 400, not a silent "no results".
 - Assignment of filters must be whitelisted by KEY too — a client could
   otherwise smuggle `?project=<id>` to probe a specific project.
+
+## 2. Sorting (`?sort=`)
+
+### The security decision: whitelist, never echo into Mongo
+
+The naive implementation — `Task.find().sort(req.query.sort)` — is an
+injection: a client sends `?sort=password` (or worse) and forces Mongo to
+sort by a field that reveals structure. Our fix is a **whitelist** in
+`validateTaskQuerySort` that doubles as validation:
+
+```js
+query("sort")
+  .optional()
+  .isIn(["createdAt", "-createdAt", "dueDate", "-dueDate", "title", "-title", "priority", "-priority"])
+  .withMessage("sort must be one of: ...");
+```
+
+A client can only choose from KNOWN, server-approved keys. `?sort=password`
+→ clean 400. The direction prefix (`-`) is a server-side convention — the
+test even throws `?sort=createdAt;db.dropDatabase()` and gets a 400.
+
+### The controller maps a whitelisted string to a Mongoose sort
+
+```js
+function translateSortToSpec(sortParam) {
+  const descending = sortParam.startsWith("-");
+  const key = descending ? sortParam.slice(1) : sortParam;
+  const dir = descending ? -1 : 1;
+  if (["createdAt", "dueDate", "title"].includes(key)) return { find: { [key]: dir } };
+  if (key === "priority") return { priority: { dir } };
+  return { find: {} }; // unreachable — whitelist already rejected
+}
+// getTasks:
+const sortSpec = translateSortToSpec(sort || "-createdAt"); // default newest first
+tasks = await Task.find(filter).sort(sortSpec.find);
+```
+
+### priority needs a numeric weight — via aggregation
+
+Sorting the enum alphabetically gives `high < low < medium` (wrong!). So
+`sort=priority` uses a small **aggregation pipeline** instead:
+
+```js
+await Task.aggregate([
+  { $match: filter },
+  { $addFields: { __rank: { $switch: { branches: [
+    { case: { $eq: ["$priority", "low"] }, then: 1 },
+    { case: { $eq: ["$priority", "medium"] }, then: 2 },
+    { case: { $eq: ["$priority", "high"] }, then: 3 },
+  ], default: 0 } } } },
+  { $sort: { __rank: dir } },
+]);
+// then .map strips the temp __rank field from the output
+```
+
+`$match` filters like `find()`, `$addFields` computes, `$sort` orders —
+a different Mongoose API that becomes more powerful later (Phase 10's
+`$lookup`, etc.).
+
+### Gotchas (reality check — this one surprised the test!)
+
+- **MongoDB sorts `null` FIRST in ascending order** (`null < any date`).
+  `sort=dueDate` ascending returns no-dueDate tasks before overdue ones —
+  often the opposite of what a board wants. Two fixes: sort descending
+  (nulls go last) or use an aggregation to rank nulls high. Our test caught
+  this as a "FAIL" that was actually correct Mongo behavior — worth knowing
+  so you don't "fix" working code.
+- Custom sort must be **case-before-order**: translate `-createdAt` into
+  `{ createdAt: -1 }`, never pass the raw string into `.sort()`.

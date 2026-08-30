@@ -82,7 +82,7 @@ _(Starter notes file already provided: `notes/00-nodejs-fundamentals.md`)_
 ## Phase 9 — Advanced Querying 🍃
 
 - [x] Filtering (status, priority, assignee)
-- [ ] Sorting
+- [x] Sorting
 - [ ] Pagination (`limit`, `skip`/cursor-based)
 - [ ] Search (basic text match)
 
