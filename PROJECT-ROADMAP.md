@@ -71,7 +71,7 @@ _(Starter notes file already provided: `notes/00-nodejs-fundamentals.md`)_
 - [x] Password hashing with `bcrypt`
 - [x] `POST /auth/register`, `POST /auth/login`
 - [x] JWT issuing and verification
-- [ ] `protect` middleware (reads token, attaches `req.user`)
+- [x] `protect` middleware (reads token, attaches `req.user`)
 
 ## Phase 8 — Authorization 🔐
 

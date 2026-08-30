@@ -11,8 +11,16 @@ import {
   validateUpdateTask,
   validateTaskId,
 } from "../middleware/validate.js";
+// protect runs FIRST on every task route: no valid token -> no access.
+// Ordering matters: protect -> validate -> controller.
+import protect from "../middleware/protect.js";
 
 const router = Router();
+
+// `protect` is a ROUTER-LEVEL middleware: passing it as the middle
+// argument to router.use() applies it to every route below — one line
+// protects the whole resource, instead of adding it to each route.
+router.use(protect);
 
 // POST /tasks — create a task (validated first, then controller)
 router.post("/", validateCreateTask, handleValidationErrors, createTask);

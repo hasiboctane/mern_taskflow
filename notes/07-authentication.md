@@ -166,3 +166,58 @@ Gotchas:
 - Changing `JWT_SECRET` instantly invalidates ALL outstanding tokens
   (users get logged out) — sometimes that's exactly what you want.
 
+## 4. The `protect` middleware — reading tokens, attaching `req.user`
+
+Covers: the `Authorization: Bearer` convention, router-level
+`router.use(protect)`, and re-checking the user against the DB.
+
+### What it does (in order)
+
+```js
+const protect = asyncHandler(async (req, res, next) => {
+  const header = req.headers.authorization || "";
+  if (!header.startsWith("Bearer ")) throw new ApiError(401, "No token provided");
+  const payload = verifyToken(header.slice("Bearer ".length)); // 401s on bad tokens
+  const user = await User.findById(payload.id).select("-password");
+  if (!user) throw new ApiError(401, "User no longer exists");
+  req.user = user; // downstream routes trust this
+  next();
+});
+```
+
+1. Header must be `Authorization: Bearer <token>` — anything else
+   (missing, `Basic ...`, bare token) → 401 "No token provided".
+2. `verifyToken` (config/jwt.js) → 401 "Token expired"/"Invalid token".
+3. **Re-check the DB** — a token can outlive its user (deleted account);
+   the payload alone isn't proof the user still exists.
+4. Attach the fresh user doc to `req.user` (password stripped via
+   `.select("-password")`), then `next()`.
+
+### Applying it to a whole resource
+
+```js
+// routes/tasks.js
+router.use(protect); // ONE line protects every route below it
+```
+
+Router-level middleware runs before all route handlers in that router —
+ordering is now: protect → validation → controller. Routes WITHOUT it
+(still public): `/auth/*`, the `/` smoke route.
+
+### Why `.select("-password")`
+
+Even though we'd never `res.json(req.user)` carelessly, defense in depth:
+the hash never enters the request pipeline at all.
+
+Gotchas:
+- `req.headers.authorization` value includes the "Bearer " prefix —
+  slice it off before verifying; passing "Bearer eyJ..." to jwt.verify
+  fails with a confusing error.
+- Protecting the router (router.use) but mounting the router publicly
+  still protects every route IN it — the check travels with the router.
+- From here on, tasks created via the API should get their `owner`/
+  membership from `req.user`, not from client-supplied fields (Phase 8
+  builds on this).
+
+  (users get logged out) — sometimes that's exactly what you want.
+
