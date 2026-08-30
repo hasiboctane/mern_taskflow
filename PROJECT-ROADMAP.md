@@ -75,7 +75,7 @@ _(Starter notes file already provided: `notes/00-nodejs-fundamentals.md`)_
 
 ## Phase 8 — Authorization 🔐
 
-- [ ] Role-based access (admin vs member)
+- [x] Role-based access (admin vs member)
 - [ ] Ownership checks (only the owner/assignee can edit a task)
 - [ ] Project-membership checks
 

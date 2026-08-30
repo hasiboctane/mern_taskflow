@@ -7,6 +7,7 @@
 import express from "express";
 import tasksRouter from "./routes/tasks.js";
 import authRouter from "./routes/auth.js";
+import usersRouter from "./routes/users.js";
 import { errorHandler } from "./middleware/error-handler.js";
 
 const app = express();
@@ -106,9 +107,13 @@ app.get("/echo", (req, res) => {
 app.use("/tasks", tasksRouter);
 
 // --- Auth routes: mounted router -------------------------------------------
-// POST /auth/register and /auth/login live here. No protect middleware yet —
-// that's Phase 7 box 4; these two endpoints are public by design.
+// POST /auth/register and /auth/login live here. These endpoints are
+// public by design — you can't be logged in BEFORE you have an account.
 app.use("/auth", authRouter);
+
+// --- User routes: mounted router (admin-only resource) ----------------------
+// GET /users is guarded INSIDE the router: protect -> authorize("admin").
+app.use("/users", usersRouter);
 
 // --- 404 catch-all for unmatched routes — same JSON shape, not HTML ----------
 // When no route matches, this middleware answers. Without it, Express's
