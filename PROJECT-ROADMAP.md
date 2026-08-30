@@ -83,7 +83,7 @@ _(Starter notes file already provided: `notes/00-nodejs-fundamentals.md`)_
 
 - [x] Filtering (status, priority, assignee)
 - [x] Sorting
-- [ ] Pagination (`limit`, `skip`/cursor-based)
+- [x] Pagination (`limit`, `skip`/cursor-based)
 - [ ] Search (basic text match)
 
 ## Phase 10 — Relationships & Population 🍃

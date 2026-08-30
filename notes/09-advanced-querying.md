@@ -141,3 +141,73 @@ a different Mongoose API that becomes more powerful later (Phase 10's
   so you don't "fix" working code.
 - Custom sort must be **case-before-order**: translate `-createdAt` into
   `{ createdAt: -1 }`, never pass the raw string into `.sort()`.
+
+## 3. Pagination (`?limit=` / `?page=`)
+
+### The problem it solves
+
+`GET /tasks` used to return EVERY task the user could see. With 10 tasks
+that is fine; with 10,000 it is a slow, huge, unusable response. Pagination
+returns ONE PAGE of results plus the numbers a UI needs to render
+"page 2 of 5" and prev/next buttons.
+
+### Why TaskFlow needed it
+
+The board UI (Phase 14) will show tasks in pages. The API needed to answer
+three questions in one request: which slice of tasks (skip/limit), how many
+total match (so the UI knows how many pages exist), and which page we are on.
+
+### The code (from controllers/task-controller.js)
+
+```js
+const MAX_LIMIT = 100;
+// Number.isFinite instead of the tempting `|| default`: Number("0") is 0,
+// which is FALSY, so `Number("0") || 20` silently becomes 20 and the
+// clamp-to-minimum never happens. This is the classic || falsy-0 trap.
+const rawPage = Number(req.query.page);
+const rawLimit = Number(req.query.limit);
+const page  = Math.max(1, Number.isFinite(rawPage)  ? rawPage  : 1);
+const limit = Math.min(MAX_LIMIT, Math.max(1, Number.isFinite(rawLimit) ? rawLimit : 20));
+const skip  = (page - 1) * limit;
+
+const total = await Task.countDocuments(filter); // independent of page
+
+// find branch:
+tasks = await Task.find(filter).sort(sortSpec.find).skip(skip).limit(limit);
+// priority-aggregation branch needs the SAME pagination inside the pipeline:
+//   { $sort }, { $skip: skip }, { $limit: limit }
+
+res.json({
+  count: tasks.length,              // docs in THIS page
+  total,                            // docs matching filters overall
+  page,
+  pages: Math.ceil(total / limit),
+  tasks,
+});
+```
+
+The clamping contract: out-of-range values (page=0, limit=99999) are CLAMPED
+to sane bounds rather than rejected — a slightly-too-big request should get a
+sane page of data, not a 400. Only non-integer garbage (page=abc) gets 400,
+from the validator chain in middleware/validate.js.
+
+### Gotchas
+
+1. **Two layers must agree.** Our first version had the validator rejecting
+   `limit>100` with 400 while the controller was written to clamp it — the
+   clamp code NEVER RAN because the stricter layer (validation) wins first.
+   When you have validation + sanitization layers, the contract between them
+   must be explicit: validator rejects garbage, controller owns range.
+
+2. **The `||` falsy-0 trap.** `Number("0") || 20` is `20`, because 0 is falsy
+   in JS. Use `Number.isFinite(x) ? x : default` when 0 is a meaningful value.
+
+3. **`skip`/`limit` scale poorly at huge offsets** (Mongo must walk skipped
+   docs). Fine at TaskFlow scale; the production alternative is cursor-based
+   pagination (`?after=<lastId>`), which we noted for the future.
+
+4. **Both query branches need the same pagination** — the priority sort uses
+   an aggregation pipeline, so its `$skip`/`$limit` live INSIDE the pipeline,
+   not on a `.skip()/.limit()` cursor.
+
+**Next up:** Search — `?search=` text matching on title/description.
