@@ -61,7 +61,7 @@ _(Starter notes file already provided: `notes/00-nodejs-fundamentals.md`)_
 
 ## Phase 6 — Validation & Error Handling
 
-- [ ] Centralized error-handling middleware
+- [x] Centralized error-handling middleware
 - [ ] Request validation (`express-validator` or `zod`)
 - [ ] Consistent API error response shape
 - [ ] Async error wrapper (avoid repetitive try/catch)

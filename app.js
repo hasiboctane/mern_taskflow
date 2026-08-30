@@ -6,6 +6,7 @@
 
 import express from "express";
 import tasksRouter from "./routes/tasks.js";
+import { errorHandler } from "./middleware/error-handler.js";
 
 const app = express();
 
@@ -101,6 +102,12 @@ app.get("/echo", (req, res) => {
 // The tasks router owns ALL /tasks paths now — create, list, and single-read
 // are DB-backed. The Phase 2 in-memory tasks[] array is gone for good.
 app.use("/tasks", tasksRouter);
+
+// --- Error-handling middleware — MUST be registered LAST ------------------
+// Any error thrown upstream (or passed to next(err)) lands here. It has the
+// special 4-arg signature (err, req, res, next); registering it AFTER the
+// routes is an Express requirement — before routes, it never gets errors.
+app.use(errorHandler);
 
 // This file doesn't listen on any port — server.js does that.
 export default app;
