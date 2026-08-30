@@ -5,6 +5,7 @@
 // are two different jobs, each owning one file.
 
 import express from "express";
+import tasksRouter from "./routes/tasks.js";
 
 const app = express();
 
@@ -96,20 +97,25 @@ app.get("/echo", (req, res) => {
   });
 });
 
-// --- In-memory store (no database yet) -----------------------------------
-// This array is the stand-in for MongoDB until Phase 4. It lives in RAM:
-// it survives across requests while the process is running, but it resets
-// to empty every time the server restarts — exactly the problem a real
-// database (Phase 3/4) solves.
+// --- In-memory store (TEMPORARY — only the GET routes still use this) ------
+// Phase 4 gave us the real Task model; Phase 5 is migrating the routes one
+// box at a time. POST /tasks now writes to MongoDB via the tasks router
+// below, but the READ routes (the *next* roadmap box) still read from this
+// array until they're migrated too. Treat this block as scheduled-for-deletion.
 const tasks = [];
 let nextId = 1;
 
-// --- Route: GET /tasks — list everything in the store --------------------
+// --- Task routes: mounted router (real DB-backed create) --------------------
+// The router owns "/tasks" paths now. POST /tasks is already DB-backed;
+// GET /tasks and GET /tasks/:id will be moved into the router next.
+app.use("/tasks", tasksRouter);
+
+// --- Route: GET /tasks — list everything (TEMPORARY in-memory) --------------
 app.get("/tasks", (req, res) => {
   res.json({ count: tasks.length, tasks });
 });
 
-// --- Route: GET /tasks/:id — find one task -------------------------------
+// --- Route: GET /tasks/:id — find one task (TEMPORARY in-memory) ------------
 app.get("/tasks/:id", (req, res) => {
   const id = Number(req.params.id);
 
@@ -121,27 +127,6 @@ app.get("/tasks/:id", (req, res) => {
   }
 
   res.json(task);
-});
-
-// --- Route: POST /tasks — create a task ----------------------------------
-// Now that express.json() runs above, req.body is an already-parsed object.
-// The manual req.on("data")/req.on("end") stream reading is gone.
-app.post("/tasks", (req, res) => {
-  // express.json() gives us {} for an empty body, undefined if no body at
-  // all — so destructure with a default.
-  const { title } = req.body ?? {};
-
-  // Parsing is solved by express.json(); VALIDATION is still our job.
-  if (!title || typeof title !== "string") {
-    return res.status(400).json({ error: "title (string) is required" });
-  }
-
-  const task = { id: nextId++, title, done: false };
-  tasks.push(task);
-
-  // 201 Created is the correct status for a successful POST — the
-  // resource was made, and we send it back so the client has the id.
-  res.status(201).json(task);
 });
 
 // This file doesn't listen on any port — server.js does that.
