@@ -17,6 +17,45 @@ function isValidObjectId(id) {
   return /^[a-f\d]{24}$/i.test(id);
 }
 
+// --- ownership helpers (Phase 8: authorization) -------------------------------
+// Only the fields listed here may come from a request body. This is the
+// server-side guard against a client spoofing fields the server should own
+// (createdBy, _id, timestamps) — "never trust client input" applies to FIELD
+// NAMES as much as field values.
+
+const TASK_FIELDS = [
+  "title",
+  "description",
+  "project",
+  "assignee",
+  "status",
+  "priority",
+  "dueDate",
+];
+
+/** Copy only whitelisted fields off a body, ignoring everything else. */
+function pickTaskFields(body = {}) {
+  const picked = {};
+  for (const field of TASK_FIELDS) {
+    if (body[field] !== undefined) picked[field] = body[field];
+  }
+  return picked;
+}
+
+/**
+ * May this user modify this task? Three ways to be allowed:
+ * 1. they created it (createdBy — set server-side at creation),
+ * 2. they are assigned to it (assignee — the person doing the work),
+ * 3. they are an admin (admins bypass resource ownership, same as
+ *    `authorize()` lets them bypass role gates).
+ */
+function canModifyTask(task, user) {
+  if (user.role === "admin") return true;
+  if (task.assignee && String(task.assignee) === String(user._id)) return true;
+  if (task.createdBy && String(task.createdBy) === String(user._id)) return true;
+  return false;
+}
+
 /**
  * Wrap a by-id controller: run queryFn(id), hand the found task to
  * respondFn(task), or throw the right ApiError (400 bad id / 404 missing).
@@ -51,17 +90,11 @@ async function handleWithTask(req, res, queryFn, respondFn) {
  * - Returns 201 Created with the saved task (including its _id + timestamps).
  */
 export const createTask = asyncHandler(async (req, res) => {
-  const { title, description, project, assignee, status, priority, dueDate } =
-    req.body ?? {};
-
+  // createdBy comes from the AUTHENTICATED user (protect attached req.user),
+  // never from req.body — the client cannot choose who owns a task.
   const task = await Task.create({
-    title,
-    description,
-    project,
-    assignee,
-    status,
-    priority,
-    dueDate,
+    ...pickTaskFields(req.body),
+    createdBy: req.user._id,
   });
 
   res.status(201).json(task);
@@ -87,36 +120,46 @@ export const getTask = asyncHandler((req, res) =>
 );
 
 /**
- * Update a task.
- * - Handles BOTH PUT (replace) and PATCH (partial) semantics.
- * - `{ returnDocument: "after" }` returns the post-update document.
- * - `runValidators: true` enforces schema rules on the update.
+ * Update a task (PUT = full replace, PATCH = partial — same handler).
+ * Authorization first: fetch the task, check the caller may modify it,
+ * THEN write. `{ returnDocument: "after" }` returns the post-update doc;
+ * `runValidators: true` enforces schema rules on the update.
+ * Note: updates are whitelisted through pickTaskFields, so a client cannot
+ * smuggle createdBy/_id into an update either.
  */
-export const updateTask = asyncHandler((req, res) =>
-  handleWithTask(
-    req,
-    res,
-    (id) =>
-      Task.findByIdAndUpdate(id, req.body ?? {}, {
-        returnDocument: "after",
-        runValidators: true,
-      }),
-    (task) => res.json(task)
-  )
-);
+export const updateTask = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  if (!isValidObjectId(id)) throw new ApiError(400, `Invalid task id: ${id}`);
+
+  const task = await Task.findById(id);
+  if (!task) throw new ApiError(404, `Task ${id} not found`);
+  if (!canModifyTask(task, req.user)) {
+    throw new ApiError(403, "You do not have permission to modify this task");
+  }
+
+  const updated = await Task.findByIdAndUpdate(id, pickTaskFields(req.body), {
+    returnDocument: "after",
+    runValidators: true,
+  });
+
+  res.json(updated);
+});
 
 /**
- * Delete a task.
- * - Task.findByIdAndDelete(id) removes the document and returns it (or null
- *   if not found).
- * - Hard delete; soft delete is the alternative.
- * - Returns 200 + the deleted doc.
+ * Delete a task — same authorization gate as update: creator, assignee,
+ * or admin. Hard delete (soft delete is the alternative); returns the
+ * removed doc so the client can see exactly what was deleted.
  */
-export const deleteTask = asyncHandler((req, res) =>
-  handleWithTask(
-    req,
-    res,
-    (id) => Task.findByIdAndDelete(id),
-    (task) => res.json({ message: `Task ${task._id} deleted`, task })
-  )
-);
+export const deleteTask = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  if (!isValidObjectId(id)) throw new ApiError(400, `Invalid task id: ${id}`);
+
+  const task = await Task.findById(id);
+  if (!task) throw new ApiError(404, `Task ${id} not found`);
+  if (!canModifyTask(task, req.user)) {
+    throw new ApiError(403, "You do not have permission to delete this task");
+  }
+
+  await task.deleteOne(); // document method — removes THIS doc
+  res.json({ message: `Task ${task._id} deleted`, task });
+});

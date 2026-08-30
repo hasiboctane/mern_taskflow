@@ -59,3 +59,91 @@ Gotchas:
 - Don't trust the JWT payload's `role` — it's a snapshot from when the
   token was signed. `req.user.role` (fresh from DB) is the truth.
 - 403 must not leak *why* in detail to strangers; a generic message is fine.
+
+## 2. Ownership checks — "is this task YOURS?"
+
+Covers: server-set ownership (`createdBy`), the fetch-then-check-then-write
+pattern, field whitelisting, and why reads are scoped differently from
+writes (for now).
+
+### The design decision: where does ownership LIVE?
+
+A task has no natural "owner" field — it has a `project` and an
+`assignee`. Two designs existed:
+
+1. Derive ownership from the project (task → project → `owner`/`members`).
+2. Store a direct `createdBy` ref on the task.
+
+We chose **2** for this task (with project membership arriving in the
+next one). The roadmap's rule is "only the **owner/assignee** can edit a
+task" — an assignee is a task-level fact, so task-level ownership is the
+honest model. It's also cheaper: checking writes needs zero extra
+queries once the task is fetched. The alternative would pay a Project
+lookup on every edit.
+
+```js
+// models/task.js — added field
+createdBy: {
+  type: mongoose.Schema.Types.ObjectId,
+  ref: "User",
+  required: [true, "A task must have a creator"],
+},
+```
+
+### createdBy is set by the SERVER, never the client
+
+```js
+// controllers/task-controller.js — createTask
+const task = await Task.create({
+  ...pickTaskFields(req.body),   // whitelist — see below
+  createdBy: req.user._id,        // from the token, not the body
+});
+```
+
+`protect` already attached `req.user`; that's the only trustworthy
+source of "who is making this request". If `createdBy` came from the
+body, any client could claim anyone's tasks by sending a different id.
+
+### Field whitelisting — `pickTaskFields`
+
+Only the fields in `TASK_FIELDS` are copied off the request body;
+everything else (`createdBy`, `_id`, timestamps) is silently dropped.
+"Never trust client input" applies to field NAMES as much as values —
+without the whitelist, a client could smuggle `createdBy` through a
+PATCH even though create ignores it.
+
+### The authorization pattern: fetch → check → write
+
+```js
+const task = await Task.findById(id);          // fetch
+if (!task) throw new ApiError(404, ...);       // not found
+if (!canModifyTask(task, req.user))            // authorize
+  throw new ApiError(403, "You do not have permission...");
+const updated = await Task.findByIdAndUpdate(  // THEN write
+  id, pickTaskFields(req.body), { returnDocument: "after", runValidators: true }
+);
+```
+
+`canModifyTask` allows three cases: the **creator**, the **assignee**
+(the person doing the work), or an **admin** (admins bypass resource
+ownership, same idea as `authorize()` bypassing role gates). Comparing
+ObjectIds with `String(a) === String(b)` — two ObjectIds are never
+`===` to each other.
+
+### Reads are NOT ownership-scoped (yet)
+
+Any authenticated user can still `GET` any task. Writes are
+owner-gated; reads are just auth-gated. That's deliberate for now —
+scoping reads by project membership is the NEXT task's job, and doing
+it half-way here would produce confusing, inconsistent visibility.
+
+Gotchas:
+- Old documents created before this change have no `createdBy` — they
+  become admin/assignee-editable only. Fine for disposable dev data;
+  a real migration (backfilling `createdBy`) would be its own task.
+- Ordering matters: 404 before 403. Telling a stranger "this task
+  exists but isn't yours" (403) leaks which ids are valid; returning
+  404 for both keeps existence private. (We do 404-then-403 here
+  because reads are open anyway — revisit when reads tighten.)
+- `String(id) === String(id)` for ObjectId comparison — `===` on two
+  ObjectIds is always false, a classic silent-auth-bug.

@@ -33,6 +33,16 @@ const taskSchema = new mongoose.Schema({
     default: null,
   },
 
+  // Who CREATED the task. Set server-side from req.user (Phase 8) — never
+  // trusted from the request body, or any client could claim ownership.
+  // This is a deliberate denormalization: ownership checks on every
+  // update/delete would otherwise need a second query to the Project.
+  createdBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "User",
+    required: [true, "A task must have a creator"],
+  },
+
   status: {
     type: String,
     // enum restricts values to exactly this set. Unknown statuses are
