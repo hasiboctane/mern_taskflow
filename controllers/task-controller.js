@@ -117,3 +117,33 @@ export async function updateTask(req, res) {
     throw err;
   }
 }
+
+/**
+ * Delete a task.
+ * - Task.findByIdAndDelete(id) removes the document and returns it (or null
+ *   if not found). That returned doc is what we echo back to the client so
+ *   they know exactly what got removed.
+ * - This is a HARD delete — the document is gone. A soft delete (setting a
+ *   `deletedAt` flag + filtering queries) is the alternative when you need
+ *   audit history; TaskFlow keeps tasks ephemeral, so hard-delete wins here.
+ * - We send 200 + the deleted doc. Many APIs send 204 No Content instead
+ *   (no body); 200+payload is friendlier for learning/debugging.
+ */
+export async function deleteTask(req, res) {
+  const { id } = req.params;
+
+  try {
+    const task = await Task.findByIdAndDelete(id);
+
+    if (!task) {
+      return res.status(404).json({ error: `Task ${id} not found` });
+    }
+
+    res.json({ message: `Task ${id} deleted`, task });
+  } catch (err) {
+    if (err.name === "CastError") {
+      return res.status(400).json({ error: `Invalid task id: ${id}` });
+    }
+    throw err;
+  }
+}
