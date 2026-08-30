@@ -3,10 +3,9 @@
 A Trello/Asana-style task & project manager, built step by step to learn the
 MERN stack (MongoDB, Express, React, Node.js).
 
-> **Status:** Phase 6 — validation & error handling complete. Centralized
-> error handler + `ApiError`, express-validator request validation, one
-> consistent JSON error shape for every failure, and zero-try/catch async
-> controllers. See `PROJECT-ROADMAP.md`.
+> **Status:** Phase 7 — authentication. Phase 6 (validation/error handling)
+> complete; bcrypt password hashing added to the User model. Register/login
+> endpoints and JWT next. See `PROJECT-ROADMAP.md`.
 
 ## Prerequisites
 
