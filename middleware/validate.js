@@ -6,7 +6,7 @@
 // chains run). This validates input BEFORE it reaches the database/controller,
 // so a controller can trust its inputs (".clinerules" hard requirement).
 
-import { body, param, validationResult } from "express-validator";
+import { body, param, query, validationResult } from "express-validator";
 
 /**
  * Run after a validation-chain array. If any rule failed, build a 400 error
@@ -124,4 +124,25 @@ export const validateRegister = [
 export const validateLogin = [
   body("email").isEmail().withMessage("email must be a valid email").normalizeEmail(),
   body("password").notEmpty().withMessage("password is required"),
+];
+
+// --- validation chains for GET /tasks query params (Phase 9: filtering) -----
+// Query strings arrive as STRINGS (everything in a URL is text), so the rules
+// are string-level checks. `query("x")` reads req.query.x, same idea as
+// body()/param(). Every field is optional — no query params at all means
+// "no filtering", which must stay valid. Whitelist philosophy: anything not
+// declared here is IGNORED by the controller (it can never reach the DB).
+export const validateTaskQuery = [
+  query("status")
+    .optional()
+    .isIn(["todo", "in-progress", "done"])
+    .withMessage("status filter must be one of: todo, in-progress, done"),
+  query("priority")
+    .optional()
+    .isIn(["low", "medium", "high"])
+    .withMessage("priority filter must be one of: low, medium, high"),
+  query("assignee")
+    .optional()
+    .isMongoId()
+    .withMessage("assignee filter must be a valid ObjectId"),
 ];

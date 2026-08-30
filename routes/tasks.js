@@ -10,6 +10,7 @@ import {
   validateCreateTask,
   validateUpdateTask,
   validateTaskId,
+  validateTaskQuery,
 } from "../middleware/validate.js";
 // protect runs FIRST on every task route: no valid token -> no access.
 // Ordering matters: protect -> validate -> controller.
@@ -24,8 +25,8 @@ router.use(protect);
 
 // POST /tasks — create a task (validated first, then controller)
 router.post("/", validateCreateTask, handleValidationErrors, createTask);
-// GET /tasks — list tasks
-router.get("/", getTasks);
+// GET /tasks — list tasks (query-param filters validated first)
+router.get("/", validateTaskQuery, handleValidationErrors, getTasks);
 // GET /tasks/:id — get one task (validate the id param first)
 router.get("/:id", validateTaskId, handleValidationErrors, getTask);
 // PUT /tasks/:id — full replace (validate id + provided fields)
