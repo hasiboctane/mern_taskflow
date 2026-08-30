@@ -164,7 +164,7 @@ function translateSortToSpec(sortParam) {
 
 /**
  * List tasks — membership-scoped (Phase 8), filterable (Phase 9 task 1),
- * sortable (Phase 9 task 2).
+ * sortable (Phase 9 task 2), paginated (Phase 9 task 3).
  */
 export const getTasks = asyncHandler(async (req, res) => {
   const andClauses = [];
@@ -187,16 +187,34 @@ export const getTasks = asyncHandler(async (req, res) => {
   if (andClauses.length === 1) filter = andClauses[0];
   else if (andClauses.length > 1) filter = { $and: andClauses };
 
-  // Apply the whitelisted sort (default: newest first). `sort` is undefined
-  // when the client sent no sort param → createdAt descending is the default.
+  // --- sorting (whitelisted via validateTaskQuerySort) -----------------------
   const sortSpec = translateSortToSpec(sort || "-createdAt");
+
+  // --- pagination (validated via validateTaskQueryPagination, then CLAMPED) --
+  // Defaults: page 1, limit 20. Requests are always clamped to sane bounds —
+  // page=0 → 1, limit=0 → 1, limit=99999 → MAX_LIMIT. This is "defense in
+  // depth": even a buggy/direct call to getTasks (bypassing validation) can't
+  // produce a runaway query.
+  const MAX_LIMIT = 100;
+  // NOTE the Number.isFinite check instead of the tempting `|| default`:
+  // Number("0") is 0, which is FALSY in JS, so `Number("0") || 20` would
+  // silently become 20 — the ||-default swallows legitimate 0 and the
+  // clamp-to-minimum never happens. Number.isFinite answers "did the client
+  // actually send a number?" without truthiness traps; NaN (from "abc")
+  // fails it, 0 passes it.
+  const rawPage = Number(req.query.page);
+  const rawLimit = Number(req.query.limit);
+  const page = Math.max(1, Number.isFinite(rawPage) ? rawPage : 1);
+  const limit = Math.min(MAX_LIMIT, Math.max(1, Number.isFinite(rawLimit) ? rawLimit : 20));
+  const skip = (page - 1) * limit;
+
+  // Total matching docs (independent of page) so the client can render
+  // "page 2 of 5" and build prev/next links.
+  const total = await Task.countDocuments(filter);
 
   let tasks;
   if (sortSpec.priority) {
     // Priority sort: rank low=1, medium=2, high=3, then order by that rank.
-    // Aggregation pipeline — a different (more powerful) Mongoose API:
-    //   $match filters like find(), $addFields adds a computed field,
-    //   $sort orders by it. We then drop the temp field from the output.
     const ranked = await Task.aggregate([
       { $match: filter },
       {
@@ -208,20 +226,27 @@ export const getTasks = asyncHandler(async (req, res) => {
                 { case: { $eq: ["$priority", "medium"] }, then: 2 },
                 { case: { $eq: ["$priority", "high"] }, then: 3 },
               ],
-              default: 0, // safety: unset priority sorts first
+              default: 0,
             },
           },
         },
       },
       { $sort: { __rank: sortSpec.priority.dir } },
+      { $skip: skip }, // pagination inside the pipeline
+      { $limit: limit },
     ]);
-    // Strip the temp field from every doc before sending.
-    tasks = ranked.map(({ __rank, ...t }) => t);
+    tasks = ranked.map(({ __rank, ...t }) => t); // strip temp field
   } else {
-    tasks = await Task.find(filter).sort(sortSpec.find);
+    tasks = await Task.find(filter).sort(sortSpec.find).skip(skip).limit(limit);
   }
 
-  res.json({ count: tasks.length, tasks });
+  res.json({
+    count: tasks.length, // docs in THIS page
+    total, // docs matching the filters overall
+    page,
+    pages: Math.ceil(total / limit), // total pages (0 pages for 0 tasks)
+    tasks,
+  });
 });
 
 /**

@@ -160,3 +160,23 @@ export const validateTaskQuerySort = [
       "sort must be one of: createdAt, -createdAt, dueDate, -dueDate, title, -title, priority, -priority"
     ),
 ];
+
+// --- validation chains for GET /tasks pagination (Phase 9: pagination) --------
+// Only rejects genuinely non-numeric garbage ("abc") with a 400. RANGE is NOT
+// enforced here on purpose: out-of-range values (page=0, limit=99999) are
+// CLAMPED by the controller to sane bounds instead of rejected — a slightly-too-
+// -big request should get a sane page of data, not an error. Keeping the two
+// layers in agreement matters: if this chain 400'd page=0, the controller's
+// clamp would never even run. `toInt()` also cleans up "5abc" → 5.
+export const validateTaskQueryPagination = [
+  query("page")
+    .optional()
+    .toInt()
+    .isInt()
+    .withMessage("page must be an integer"),
+  query("limit")
+    .optional()
+    .toInt()
+    .isInt()
+    .withMessage("limit must be an integer"),
+];
