@@ -5,17 +5,14 @@
 
 import { Task } from "../models/index.js";
 import { ApiError } from "../middleware/error-handler.js";
+import { asyncHandler } from "../middleware/async-handler.js";
 
 // --- shared helper (the DRY principle: don't repeat yourself) -----------------
-// One place owns the "find a task by id, or throw the right error" flow,
-// and every by-id handler reuses it. Errors are THROWN as ApiError (never
-// formatted inline) so the centralized error handler answers in ONE shape.
+// One place owns the "find a task by id, or throw the right error" flow.
+// Errors are THROWN as ApiError / propagate up; asyncHandler (used by the
+// exported handlers below) forwards anything thrown to the centralized
+// error handler — so no controller carries a try/catch.
 
-/**
- * Check a raw :id param. The routes already validate with express-validator;
- * this is a belt-and-suspenders guard in case a controller is called directly
- * (e.g. from a test) without going through the route middleware.
- */
 function isValidObjectId(id) {
   return /^[a-f\d]{24}$/i.test(id);
 }
@@ -28,31 +25,32 @@ async function handleWithTask(req, res, queryFn, respondFn) {
   const { id } = req.params;
   if (!isValidObjectId(id)) throw new ApiError(400, `Invalid task id: ${id}`);
 
+  let task;
   try {
-    const task = await queryFn(id);
-    if (!task) throw new ApiError(404, `Task ${id} not found`);
-    respondFn(task);
+    task = await queryFn(id);
   } catch (err) {
-    // Mongoose low-level cast/validation errors (anything express-validator
-    // didn't already catch upstream) are always the client's fault -> 400.
-    if (err.name === "CastError" || err.name === "ValidationError") {
-      throw new ApiError(400, err.message);
-    }
-    throw err; // ApiError or anything unexpected keeps propagating
+    // Mongoose low-level cast errors are the client's fault -> 400.
+    // (ValidationError no longer originates here; express-validator catches
+    // schema-level input up front, and findByIdAndUpdate's runValidators
+    // failures propagate raw to the centralized handler.)
+    if (err.name === "CastError") throw new ApiError(400, err.message);
+    throw err;
   }
+
+  if (!task) throw new ApiError(404, `Task ${id} not found`);
+  respondFn(task);
 }
 
-// --- route handlers ---------------------------------------------------------
+// --- route handlers (wrapped with asyncHandler => zero try/catch) -------------
 
 /**
  * Create a task.
  * - Reads input from req.body (already validated by express-validator).
- * - Task.create() writes a NEW document to MongoDB. A ValidationError here
- *   propagates up to the centralized handler, which maps it to a 400 and
- *   formats the consistent error shape — no inline error response needed.
+ * - Task.create() writes a new document; any Mongoose error propagates to
+ *   the centralized error handler.
  * - Returns 201 Created with the saved task (including its _id + timestamps).
  */
-export async function createTask(req, res) {
+export const createTask = asyncHandler(async (req, res) => {
   const { title, description, project, assignee, status, priority, dueDate } =
     req.body ?? {};
 
@@ -67,37 +65,34 @@ export async function createTask(req, res) {
   });
 
   res.status(201).json(task);
-}
+});
 
 /**
  * List all tasks.
  * - Task.find() with NO args returns every document in the "tasks"
  *   collection as an array. Filtering/sorting/pagination come in Phase 9.
  */
-export async function getTasks(req, res) {
+export const getTasks = asyncHandler(async (req, res) => {
   const tasks = await Task.find();
   res.json({ count: tasks.length, tasks });
-}
+});
 
 /**
  * Get a single task by :id.
  * - Task.findById() queries MongoDB by _id.
  * - The shared handleWithTask helper does the bad-id/missing-id mapping.
  */
-export const getTask = (req, res) =>
-  handleWithTask(req, res, () => Task.findById(req.params.id), (task) => res.json(task));
+export const getTask = asyncHandler((req, res) =>
+  handleWithTask(req, res, () => Task.findById(req.params.id), (task) => res.json(task))
+);
 
 /**
  * Update a task.
- * - Handles BOTH PUT (replace) and PATCH (partial) semantics: findByIdAndUpdate
- *   applies whatever fields are given, so a full replacement and a partial
- *   merge work with the same call.
- * - `{ returnDocument: "after" }` makes Mongoose RETURN the post-update
- *   document.
- * - `runValidators: true` is required for findByIdAndUpdate to run the
- *   schema's `required`/`enum`/etc. validators.
+ * - Handles BOTH PUT (replace) and PATCH (partial) semantics.
+ * - `{ returnDocument: "after" }` returns the post-update document.
+ * - `runValidators: true` enforces schema rules on the update.
  */
-export const updateTask = (req, res) =>
+export const updateTask = asyncHandler((req, res) =>
   handleWithTask(
     req,
     res,
@@ -107,20 +102,21 @@ export const updateTask = (req, res) =>
         runValidators: true,
       }),
     (task) => res.json(task)
-  );
+  )
+);
 
 /**
  * Delete a task.
  * - Task.findByIdAndDelete(id) removes the document and returns it (or null
  *   if not found).
- * - Hard delete (the doc is gone); soft delete is the alternative for
- *   audit-history needs.
- * - Returns 200 + the deleted doc (some APIs send 204 No Content instead).
+ * - Hard delete; soft delete is the alternative.
+ * - Returns 200 + the deleted doc.
  */
-export const deleteTask = (req, res) =>
+export const deleteTask = asyncHandler((req, res) =>
   handleWithTask(
     req,
     res,
     (id) => Task.findByIdAndDelete(id),
     (task) => res.json({ message: `Task ${task._id} deleted`, task })
-  );
+  )
+);

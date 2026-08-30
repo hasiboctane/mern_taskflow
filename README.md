@@ -3,9 +3,10 @@
 A Trello/Asana-style task & project manager, built step by step to learn the
 MERN stack (MongoDB, Express, React, Node.js).
 
-> **Status:** Phase 6 — validation & error handling. Basic CRUD complete
-> (Phase 5); central error-handling middleware added (`middleware/error-handler.js`)
-> that returns a consistent JSON error shape. See `PROJECT-ROADMAP.md`.
+> **Status:** Phase 6 — validation & error handling complete. Centralized
+> error handler + `ApiError`, express-validator request validation, one
+> consistent JSON error shape for every failure, and zero-try/catch async
+> controllers. See `PROJECT-ROADMAP.md`.
 
 ## Prerequisites
 

@@ -212,3 +212,55 @@ old `/users/:id` smoke route — all `application/json`, all one shape.
   is a regression bug, not a code-smell, once this contract is established.
 
 **Next box:** Async error wrapper — append `## 4` when done.
+
+## 4. Async error wrapper — zero try/catch in controllers
+
+### The hidden version difference
+
+Express 5 automatically forwards a throw from an async handler to the error
+middleware. Express 4 did NOT — an uncaught rejection in an async route
+would crash the process. Since our controllers now THROW `ApiError` by
+design (task 3), that dependency on Express's auto-forwarding is worth
+making explicit.
+
+### What we wrote — middleware/async-handler.js
+
+```js
+export function asyncHandler(fn) {
+  return (req, res, next) => {
+    Promise.resolve(fn(req, res, next)).catch(next); // any throw -> next(err)
+  };
+}
+```
+
+Every handler in the controller became:
+
+```js
+export const createTask = asyncHandler(async (req, res) => {
+  const task = await Task.create({ ... });
+  res.status(201).json(task);
+  // NO try/catch — a failure rejects the promise, asyncHandler sends it to
+  // the centralized error handler.
+});
+```
+
+### The result
+
+All five handlers are now pure `async (req, res) =>` with ZERO try/catch —
+the helper owns error forwarding. Works identically on Express 5 today and
+would keep working on Express 4 or dotted-version without behavior change.
+The `handleWithTask` helper keeps the ONE tiny try/catch for the
+low-level `CastError → 400` translation (a Mongoose detail, not a handler
+concern).
+
+### Gotchas
+
+- Wrapping is transitive: `asyncHandler(fn)` returns a normal middleware —
+  chain it: `router.get("/", validateTaskId, handleValidationErrors, getTask)`.
+- Don't wrap middleware that already handles its own errors (double-wrapping
+  a wrapper is harmless but pointless).
+- If you ever see an async handler WITHOUT the wrapper, that's a latent
+  Express-4-crash. The wrapper is the "always safe" convention.
+
+**Phase 6 complete! 🎉 Next phase:** Phase 7 — Authentication 🔐 (bcrypt
+password hashing, register/login, JWT issuing, protect middleware).
