@@ -98,3 +98,30 @@ export const validateUpdateTask = [
     .isISO8601()
     .withMessage("dueDate must be a valid date (ISO 8601)"),
 ];
+
+// --- validation chains for the Auth resource -------------------------------
+// Register: name is required; email must LOOK like an email; password must be
+// at least 6 chars (matches the User schema's minlength). Taking password
+// length validation at BOTH layers keeps the schema (defence-in-depth) and
+// the request (nice 400 shape) aligned.
+export const validateRegister = [
+  body("name")
+    .isString()
+    .withMessage("name must be a string")
+    .trim()
+    .notEmpty()
+    .withMessage("name is required"),
+  body("email").isEmail().withMessage("email must be a valid email").normalizeEmail(),
+  body("password")
+    .isString()
+    .withMessage("password must be a string")
+    .isLength({ min: 6 })
+    .withMessage("password must be at least 6 characters"),
+];
+
+// Login: email + password must be present (presence-check only — the "is this
+// a real account / right password" question is answered by the controller).
+export const validateLogin = [
+  body("email").isEmail().withMessage("email must be a valid email").normalizeEmail(),
+  body("password").notEmpty().withMessage("password is required"),
+];

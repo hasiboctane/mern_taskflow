@@ -48,6 +48,7 @@ MERN stack (MongoDB, Express, React, Node.js).
 | `MONGODB_USERNAME` | once MongoDB is wired (Phase 3) | Database user for MongoDB Atlas |
 | `MONGODB_PASSWORD` | once MongoDB is wired (Phase 3) | Database password for MongoDB Atlas |
 | `MONGODB_URI` | once MongoDB is wired (Phase 3) | Full Atlas connection string (usually embeds user/pass, ends with `/taskflow`) |
+| `JWT_SECRET` | once auth is wired (Phase 7) | Long random secret used to sign/verify JWTs |
 
 ## Folder structure
 

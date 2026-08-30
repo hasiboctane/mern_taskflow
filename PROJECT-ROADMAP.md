@@ -68,6 +68,7 @@ _(Starter notes file already provided: `notes/00-nodejs-fundamentals.md`)_
 
 ## Phase 7 — Authentication 🔐
 
+- [x] POST /auth/register and POST /auth/login
 - [x] Password hashing with `bcrypt`
 - [ ] `POST /auth/register`, `POST /auth/login`
 - [ ] JWT issuing and verification

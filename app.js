@@ -6,6 +6,7 @@
 
 import express from "express";
 import tasksRouter from "./routes/tasks.js";
+import authRouter from "./routes/auth.js";
 import { errorHandler } from "./middleware/error-handler.js";
 
 const app = express();
@@ -103,6 +104,11 @@ app.get("/echo", (req, res) => {
 // The tasks router owns ALL /tasks paths now — create, list, and single-read
 // are DB-backed. The Phase 2 in-memory tasks[] array is gone for good.
 app.use("/tasks", tasksRouter);
+
+// --- Auth routes: mounted router -------------------------------------------
+// POST /auth/register and /auth/login live here. No protect middleware yet —
+// that's Phase 7 box 4; these two endpoints are public by design.
+app.use("/auth", authRouter);
 
 // --- 404 catch-all for unmatched routes — same JSON shape, not HTML ----------
 // When no route matches, this middleware answers. Without it, Express's
