@@ -66,9 +66,10 @@ app.get("/users/:id", (req, res) => {
   // A tiny realistic check: params arrive as strings, so if a caller
   // sends /users/abc, that's a bad request (400), not a crash.
   if (!/^\d+$/.test(userId)) {
-    // res.status() sets the HTTP status code; chaining .json() sends a
-    // JSON object. Status codes are how the client knows what happened.
-    return res.status(400).json({ error: "User id must be numeric" });
+    // Same consistent error shape as the centralized error handler.
+    return res
+      .status(400)
+      .json({ success: false, error: { code: 400, message: "User id must be numeric" } });
   }
 
   res.json({ userId, message: `Hello user ${userId}` });
@@ -102,6 +103,20 @@ app.get("/echo", (req, res) => {
 // The tasks router owns ALL /tasks paths now — create, list, and single-read
 // are DB-backed. The Phase 2 in-memory tasks[] array is gone for good.
 app.use("/tasks", tasksRouter);
+
+// --- 404 catch-all for unmatched routes — same JSON shape, not HTML ----------
+// When no route matches, this middleware answers. Without it, Express's
+// DEFAULT 404 handler would send an HTML "Cannot GET /xyz" page — breaking
+// the "consistent API error shape" rule.
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    error: {
+      code: 404,
+      message: `Route not found: ${req.method} ${req.originalUrl}`,
+    },
+  });
+});
 
 // --- Error-handling middleware — MUST be registered LAST ------------------
 // Any error thrown upstream (or passed to next(err)) lands here. It has the

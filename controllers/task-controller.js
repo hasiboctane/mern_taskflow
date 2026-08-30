@@ -4,47 +4,41 @@
 // the router knows WHERE that request points.
 
 import { Task } from "../models/index.js";
+import { ApiError } from "../middleware/error-handler.js";
 
-// --- shared helpers (the DRY principle: don't repeat yourself) --------------
-// These three pieces were copy-pasted across getTask/updateTask/deleteTask.
-// Extracting them is exactly "separation of concerns" applied at function
-// level: one place owns the id-error rules, every handler reuses them.
+// --- shared helper (the DRY principle: don't repeat yourself) -----------------
+// One place owns the "find a task by id, or throw the right error" flow,
+// and every by-id handler reuses it. Errors are THROWN as ApiError (never
+// formatted inline) so the centralized error handler answers in ONE shape.
 
 /**
- * Check a raw :id param and validate it as a Mongo ObjectId.
- * - `mongoose.Types.ObjectId.isValid` catches strings like "abc"; but it's
- *   permissive (accepts 12-char strings), so we also enforce the 24-hex
- *   shape. Returns true only for a genuine id.
+ * Check a raw :id param. The routes already validate with express-validator;
+ * this is a belt-and-suspenders guard in case a controller is called directly
+ * (e.g. from a test) without going through the route middleware.
  */
 function isValidObjectId(id) {
   return /^[a-f\d]{24}$/i.test(id);
 }
 
 /**
- * Send a 400 for a malformed id — the shared "your id isn't a valid id" reply.
- */
-function sendInvalidId(res, id) {
-  return res.status(400).json({ error: `Invalid task id: ${id}` });
-}
-
-/**
- * Wrap a controller that looks a task up by :id, translating the two
- * standard failures (bad id → 400, missing → 404) into JSON responses.
- * - `queryFn(id)` is the DB lookup to run; its result is passed to
- *   `respondFn(task)` on success.
+ * Wrap a by-id controller: run queryFn(id), hand the found task to
+ * respondFn(task), or throw the right ApiError (400 bad id / 404 missing).
  */
 async function handleWithTask(req, res, queryFn, respondFn) {
   const { id } = req.params;
-  if (!isValidObjectId(id)) return sendInvalidId(res, id);
+  if (!isValidObjectId(id)) throw new ApiError(400, `Invalid task id: ${id}`);
 
   try {
     const task = await queryFn(id);
-    if (!task) return res.status(404).json({ error: `Task ${id} not found` });
+    if (!task) throw new ApiError(404, `Task ${id} not found`);
     respondFn(task);
   } catch (err) {
-    if (err.name === "CastError") return sendInvalidId(res, id);
-    if (err.name === "ValidationError") return res.status(400).json({ error: err.message });
-    throw err;
+    // Mongoose low-level cast/validation errors (anything express-validator
+    // didn't already catch upstream) are always the client's fault -> 400.
+    if (err.name === "CastError" || err.name === "ValidationError") {
+      throw new ApiError(400, err.message);
+    }
+    throw err; // ApiError or anything unexpected keeps propagating
   }
 }
 
@@ -52,38 +46,27 @@ async function handleWithTask(req, res, queryFn, respondFn) {
 
 /**
  * Create a task.
- * - Reads input from req.body (already parsed by express.json()).
- * - Task.create() writes a NEW document to MongoDB. All the schema
- *   validation from Phase 4 (required title, project, enum status, etc.)
- *   runs HERE for us — a bad value throws a Mongoose ValidationError.
+ * - Reads input from req.body (already validated by express-validator).
+ * - Task.create() writes a NEW document to MongoDB. A ValidationError here
+ *   propagates up to the centralized handler, which maps it to a 400 and
+ *   formats the consistent error shape — no inline error response needed.
  * - Returns 201 Created with the saved task (including its _id + timestamps).
  */
 export async function createTask(req, res) {
   const { title, description, project, assignee, status, priority, dueDate } =
     req.body ?? {};
 
-  try {
-    const task = await Task.create({
-      title,
-      description,
-      project,
-      assignee,
-      status,
-      priority,
-      dueDate,
-    });
+  const task = await Task.create({
+    title,
+    description,
+    project,
+    assignee,
+    status,
+    priority,
+    dueDate,
+  });
 
-    res.status(201).json(task);
-  } catch (err) {
-    // All Mongoose schema failures surface as one error type. We translate
-    // it into a clean 400 (client's fault) instead of a 500 crash.
-    // NOTE: this inline try/catch is a stopgap — Phase 6 replaces it with
-    // centralized error-handling middleware + a consistent error shape.
-    if (err.name === "ValidationError") {
-      return res.status(400).json({ error: err.message });
-    }
-    throw err; // Express 5 auto-forwards async errors to the error handler
-  }
+  res.status(201).json(task);
 }
 
 /**

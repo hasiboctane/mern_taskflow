@@ -9,6 +9,21 @@
 // the whole app ends up at this one place, so it answers the same way.
 
 /**
+ * ApiError — throw this from controllers/middleware when you know exactly
+ * what HTTP status the client should get (e.g. "task not found" = 404).
+ * It's a plain Error with a `status` attached. Throwing it (rather than
+ * formatting a response inline) means EVERY error is formatted by the
+ * single errorHandler below → one consistent shape, always.
+ */
+export class ApiError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+/**
  * Map a known error to an HTTP status code. Unknown errors stay 500.
  */
 function errorStatus(err) {

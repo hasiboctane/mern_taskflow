@@ -63,7 +63,7 @@ _(Starter notes file already provided: `notes/00-nodejs-fundamentals.md`)_
 
 - [x] Centralized error-handling middleware
 - [x] Request validation (`express-validator` or `zod`)
-- [ ] Consistent API error response shape
+- [x] Consistent API error response shape
 - [ ] Async error wrapper (avoid repetitive try/catch)
 
 ## Phase 7 — Authentication 🔐

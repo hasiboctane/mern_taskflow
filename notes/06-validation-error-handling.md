@@ -152,3 +152,63 @@ this one matches the codebase's middleware-first shape.
   forget the `handleValidationErrors` middleware or `.optional()` rules.
 
 **Next box:** Consistent API error response shape — append `## 3` when done.
+
+## 3. Consistent API error response shape — one shape to rule them all
+
+### The problem: two shapes coexisting
+
+Before this task, errors answered in one of TWO shapes depending on who
+caught them:
+- The centralized error handler → `{ success:false, error:{ code, message } }`
+- Controllers' inline early-returns → bare `{ error: "..." }`
+
+A "task not found" produced `{ error: ... }` while an unhandled error
+produced `{ success:false, error:{...} }`. Clients (and the frontend later)
+had to handle both.
+
+### The fix: ApiError + throw (never format inline)
+
+```js
+// middleware/error-handler.js
+export class ApiError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+```
+
+Controllers now THROW the answer (`throw new ApiError(404, "Task X not found")`)
+and let the ONE centralized handler format it. We deleted every
+`res.status(4xx).json({ error: ... })` in the controller — a grep confirms
+zero remain. Mongoose `ValidationError`/`CastError` even get thrown raw and
+the handler maps their `err.name` → 400.
+
+### Bonus: unknown routes now answer in the same shape
+
+Express's default 404 handler sends HTML ("Cannot GET /nope"). We added a
+catch-all 404 middleware BEFORE the error handler that answers the standard
+JSON shape — so even a misspelled URL follows the convention.
+
+### The verified contract — every failure answers this way:
+
+```json
+{ "success": false, "error": { "code": <status>, "message": "...",
+  "fields": [ { "field": "title", "message": "..." } ] /* only for 400 validation */ } }
+```
+
+All tested live: validation 400 (with fields), unknown route 404,
+missing-task 404 (via ApiError), bad id 400, malformed JSON 400, and the
+old `/users/:id` smoke route — all `application/json`, all one shape.
+
+### Gotchas
+
+- `ApiError` MUST be thrown from async handlers and let Express 5 forward it
+  — never caught-and-formatted inline (that's what recreates two shapes).
+- The 404 catch-all must sit BEFORE the error handler (error handler is the
+  registered-last one); order is: routes → 404 → error handler.
+- Grep for `.json({ error` before committing — a new inline error response
+  is a regression bug, not a code-smell, once this contract is established.
+
+**Next box:** Async error wrapper — append `## 4` when done.
