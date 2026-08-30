@@ -147,3 +147,66 @@ Gotchas:
   because reads are open anyway â€” revisit when reads tighten.)
 - `String(id) === String(id)` for ObjectId comparison â€” `===` on two
   ObjectIds is always false, a classic silent-auth-bug.
+
+## 3. Project-membership checks (the visibility boundary)
+
+### The concept
+
+**Authentication** = who you are (JWT). **Ownership** = what you may write
+(creator/assignee/admin). **Membership** = what you may *see at all* —
+the third and widest boundary. A user is a project member if they are the
+project's `owner` OR appear in its `members[]` array. Every task lives
+inside a project, so project membership becomes the visibility wall for
+all task reads AND writes.
+
+### Why TaskFlow needed it
+
+After task 2, any authenticated user could `GET /tasks` and see EVERY
+task in the database, and create tasks in anyone's project. Ownership
+guarded edits, but visibility was all-or-nothing. Real team tools (Trello,
+Asana) are the opposite: you see your boards, strangers see nothing.
+
+### The code (from controllers/task-controller.js)
+
+```js
+// one existence-check query — select("_id") because we only care THAT
+// it exists, not what it contains
+async function isProjectMember(projectId, userId) {
+  const project = await Project.findOne({
+    _id: projectId,
+    $or: [{ owner: userId }, { members: userId }],
+  }).select("_id");
+  return Boolean(project);
+}
+
+// list scoping: find my projects, then only tasks inside them
+let filter = {};
+if (req.user.role !== "admin") {
+  const projects = await Project.find({
+    $or: [{ owner: req.user._id }, { members: req.user._id }],
+  }).select("_id");
+  filter = { project: { $in: projects.map((p) => p._id) } };
+}
+const tasks = await Task.find(filter);
+```
+
+The gate order on every by-id route: **membership first (404), then
+ownership (403)**. Being removed from a project locks out even the task's
+creator; admins bypass; moving a task requires membership in the
+DESTINATION project.
+
+### Gotchas
+
+- **Existence privacy: return 404, never 403, for things a user cannot
+  see.** "This task exists but isn't yours" leaks which ids are real —
+  a stranger can probe ids. Non-member and missing look identical.
+- `$or` + `members: userId` matches the array ELEMENT directly — no
+  `$elemMatch` needed for a single scalar value.
+- `select("_id")` on existence checks keeps them cheap — you'd otherwise
+  drag whole documents over the network to throw them away.
+- Membership checks mean extra queries per request (list = 2 queries).
+  Fine at learning scale; a real app might cache or denormalize.
+
+**Phase 8 complete** — auth (who you are), roles (what class of user),
+ownership (whose resource), membership (what's visible). Next: Phase 9
+brings filtering, sorting, pagination, and search to GET /tasks.

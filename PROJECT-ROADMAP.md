@@ -77,7 +77,7 @@ _(Starter notes file already provided: `notes/00-nodejs-fundamentals.md`)_
 
 - [x] Role-based access (admin vs member)
 - [x] Ownership checks (only the owner/assignee can edit a task)
-- [ ] Project-membership checks
+- [x] Project-membership checks
 
 ## Phase 9 — Advanced Querying 🍃
 

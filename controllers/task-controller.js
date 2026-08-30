@@ -3,7 +3,7 @@
 // file single-purpose: this one knows WHAT to do with a request,
 // the router knows WHERE that request points.
 
-import { Task } from "../models/index.js";
+import { Task, Project } from "../models/index.js";
 import { ApiError } from "../middleware/error-handler.js";
 import { asyncHandler } from "../middleware/async-handler.js";
 
@@ -56,9 +56,35 @@ function canModifyTask(task, user) {
   return false;
 }
 
+// --- project membership (Phase 8, task 3: the visibility boundary) ------------
+// Ownership decides who may WRITE a task; membership decides who may SEE the
+// project and its tasks at all. A user is a member if they own the project
+// OR appear in its members[] array. One existence-check query — select("_id")
+// because we only care THAT it exists, not what it contains.
+
+async function isProjectMember(projectId, userId) {
+  const project = await Project.findOne({
+    _id: projectId,
+    $or: [{ owner: userId }, { members: userId }],
+  }).select("_id");
+  return Boolean(project);
+}
+
+/**
+ * Can this user see this task? Admins see everything; everyone else must be
+ * a member of the task's project. NOTE: callers treat "no" as 404, not 403 —
+ * revealing "this task exists but you can't see it" would leak which ids
+ * are real (existence privacy).
+ */
+async function canViewTask(task, user) {
+  if (user.role === "admin") return true;
+  return isProjectMember(task.project, user._id);
+}
+
 /**
  * Wrap a by-id controller: run queryFn(id), hand the found task to
  * respondFn(task), or throw the right ApiError (400 bad id / 404 missing).
+ * respondFn may be async (it might need DB checks of its own).
  */
 async function handleWithTask(req, res, queryFn, respondFn) {
   const { id } = req.params;
@@ -77,7 +103,7 @@ async function handleWithTask(req, res, queryFn, respondFn) {
   }
 
   if (!task) throw new ApiError(404, `Task ${id} not found`);
-  respondFn(task);
+  await respondFn(task);
 }
 
 // --- route handlers (wrapped with asyncHandler => zero try/catch) -------------
@@ -90,6 +116,14 @@ async function handleWithTask(req, res, queryFn, respondFn) {
  * - Returns 201 Created with the saved task (including its _id + timestamps).
  */
 export const createTask = asyncHandler(async (req, res) => {
+  // Membership check BEFORE any write: you may only add tasks to projects
+  // you own or belong to. 404 (not 403) — a project you can't see might as
+  // well not exist (existence privacy).
+  const isAdmin = req.user.role === "admin";
+  if (!isAdmin && !(await isProjectMember(req.body.project, req.user._id))) {
+    throw new ApiError(404, "Project not found");
+  }
+
   // createdBy comes from the AUTHENTICATED user (protect attached req.user),
   // never from req.body — the client cannot choose who owns a task.
   const task = await Task.create({
@@ -101,22 +135,39 @@ export const createTask = asyncHandler(async (req, res) => {
 });
 
 /**
- * List all tasks.
- * - Task.find() with NO args returns every document in the "tasks"
- *   collection as an array. Filtering/sorting/pagination come in Phase 9.
+ * List tasks — scoped to membership. First find the projects this user
+ * owns or belongs to, then fetch only tasks inside them. Admins skip the
+ * scoping and see everything. (Filtering/sorting/pagination: Phase 9.)
  */
 export const getTasks = asyncHandler(async (req, res) => {
-  const tasks = await Task.find();
+  let filter = {};
+  if (req.user.role !== "admin") {
+    const projects = await Project.find({
+      $or: [{ owner: req.user._id }, { members: req.user._id }],
+    }).select("_id");
+    filter = { project: { $in: projects.map((p) => p._id) } };
+  }
+  const tasks = await Task.find(filter);
   res.json({ count: tasks.length, tasks });
 });
 
 /**
- * Get a single task by :id.
- * - Task.findById() queries MongoDB by _id.
- * - The shared handleWithTask helper does the bad-id/missing-id mapping.
+ * Get a single task by :id — readable only inside the task's project
+ * membership boundary (admins bypass). Non-members get the same 404 as a
+ * genuinely missing id, so ids can't be probed.
  */
 export const getTask = asyncHandler((req, res) =>
-  handleWithTask(req, res, () => Task.findById(req.params.id), (task) => res.json(task))
+  handleWithTask(
+    req,
+    res,
+    () => Task.findById(req.params.id),
+    async (task) => {
+      if (!(await canViewTask(task, req.user))) {
+        throw new ApiError(404, `Task ${req.params.id} not found`);
+      }
+      res.json(task);
+    }
+  )
 );
 
 /**
@@ -133,11 +184,28 @@ export const updateTask = asyncHandler(async (req, res) => {
 
   const task = await Task.findById(id);
   if (!task) throw new ApiError(404, `Task ${id} not found`);
+
+  // Membership boundary FIRST (404 — can't see it), ownership SECOND
+  // (403 — can see it but may not touch it). Being removed from a project
+  // locks out even the task's creator.
+  if (!(await canViewTask(task, req.user))) {
+    throw new ApiError(404, `Task ${id} not found`);
+  }
   if (!canModifyTask(task, req.user)) {
     throw new ApiError(403, "You do not have permission to modify this task");
   }
 
-  const updated = await Task.findByIdAndUpdate(id, pickTaskFields(req.body), {
+  // Moving a task to a different project requires membership in the
+  // DESTINATION project too.
+  const body = pickTaskFields(req.body);
+  if (body.project && String(body.project) !== String(task.project)) {
+    const isAdmin = req.user.role === "admin";
+    if (!isAdmin && !(await isProjectMember(body.project, req.user._id))) {
+      throw new ApiError(404, "Project not found");
+    }
+  }
+
+  const updated = await Task.findByIdAndUpdate(id, body, {
     returnDocument: "after",
     runValidators: true,
   });
@@ -156,6 +224,10 @@ export const deleteTask = asyncHandler(async (req, res) => {
 
   const task = await Task.findById(id);
   if (!task) throw new ApiError(404, `Task ${id} not found`);
+  // Same boundary order as update: membership (404) then ownership (403).
+  if (!(await canViewTask(task, req.user))) {
+    throw new ApiError(404, `Task ${id} not found`);
+  }
   if (!canModifyTask(task, req.user)) {
     throw new ApiError(403, "You do not have permission to delete this task");
   }
