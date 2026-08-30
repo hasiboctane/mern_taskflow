@@ -157,3 +157,40 @@ const task = await Task.findByIdAndUpdate(id, updateData, {
   re-fetch.
 
 **Next box:** `DELETE /tasks/:id` — deleting a task (append `## 4` when done).
+
+## 4. DELETE /tasks/:id — deleting a task
+
+### findByIdAndDelete
+
+```js
+const task = await Task.findByIdAndDelete(id);
+if (!task) return res.status(404).json({ error: `Task ${id} not found` });
+res.json({ message: `Task ${id} deleted`, task });
+```
+
+Deletes the doc AND returns the deleted document (or `null`). We echo the
+deleted doc back so the client sees exactly what got removed.
+
+### Hard delete vs soft delete
+
+- **Hard delete** (what we did) — the document is physically removed.
+  Simple, keeps collections small, right for ephemeral tasks.
+- **Soft delete** — set a `deletedAt`/`isDeleted` flag instead of removing,
+  and filter it out of queries. Use when you need audit history / restore.
+
+### Status code choice: 200 + payload vs 204
+
+- We return `200` + `{ message, task }` — lets you see what was removed
+  (great for debugging/learning).
+- Many APIs return `204 No Content` (empty) — that's the "I deleted it,
+  nothing to show" convention. Both are correct; pick one and document it.
+
+### Gotchas
+
+- `findByIdAndDelete` with a missing id returns `null` (that's your 404);
+  a malformed id throws a `CastError` (that's your 400) — same split as GET.
+- If you later add soft-delete, remember every `find`/`findOne` query must
+  add the `{ deletedAt: null }` filter — it's easy to forget one.
+
+**Next box:** Controller/route separation — the wrap-up that formalizes the
+layout we've already been using (append `## 5` when done).
