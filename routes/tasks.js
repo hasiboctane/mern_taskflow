@@ -4,11 +4,15 @@
 // here is relative to that mount ("/" -> "/tasks").
 
 import { Router } from "express";
-import { createTask } from "../controllers/task-controller.js";
+import { createTask, getTasks, getTask } from "../controllers/task-controller.js";
 
 const router = Router();
 
 // POST /tasks — create a task (handled by the controller's createTask)
 router.post("/", createTask);
+// GET /tasks — list tasks
+router.get("/", getTasks);
+// GET /tasks/:id — get one task
+router.get("/:id", getTask);
 
 export default router;

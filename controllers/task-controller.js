@@ -40,3 +40,41 @@ export async function createTask(req, res) {
     throw err; // Express 5 auto-forwards async errors to the error handler
   }
 }
+
+/**
+ * List all tasks.
+ * - Task.find() with NO args returns every document in the "tasks"
+ *   collection as an array. Filtering/sorting/pagination come in Phase 9.
+ */
+export async function getTasks(req, res) {
+  const tasks = await Task.find();
+  res.json({ count: tasks.length, tasks });
+}
+
+/**
+ * Get a single task by :id.
+ * - Task.findById() queries MongoDB by _id.
+ * - Two DIFFERENT failures:
+ *     • invalid format id ("abc")  -> Mongoose throws a CastError (400)
+ *     • valid format, not in DB    -> findById returns null (404)
+ *   We distinguish them so the client gets the right status code.
+ */
+export async function getTask(req, res) {
+  const { id } = req.params;
+
+  try {
+    const task = await Task.findById(id);
+
+    if (!task) {
+      return res.status(404).json({ error: `Task ${id} not found` });
+    }
+
+    res.json(task);
+  } catch (err) {
+    // "abc" (or any non-24-hex string) -> CastError -> 400 Bad Request.
+    if (err.name === "CastError") {
+      return res.status(400).json({ error: `Invalid task id: ${id}` });
+    }
+    throw err;
+  }
+}

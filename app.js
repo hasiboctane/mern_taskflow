@@ -97,37 +97,10 @@ app.get("/echo", (req, res) => {
   });
 });
 
-// --- In-memory store (TEMPORARY — only the GET routes still use this) ------
-// Phase 4 gave us the real Task model; Phase 5 is migrating the routes one
-// box at a time. POST /tasks now writes to MongoDB via the tasks router
-// below, but the READ routes (the *next* roadmap box) still read from this
-// array until they're migrated too. Treat this block as scheduled-for-deletion.
-const tasks = [];
-let nextId = 1;
-
-// --- Task routes: mounted router (real DB-backed create) --------------------
-// The router owns "/tasks" paths now. POST /tasks is already DB-backed;
-// GET /tasks and GET /tasks/:id will be moved into the router next.
+// --- Task routes: mounted router (all DB-backed via controllers) -----------
+// The tasks router owns ALL /tasks paths now — create, list, and single-read
+// are DB-backed. The Phase 2 in-memory tasks[] array is gone for good.
 app.use("/tasks", tasksRouter);
-
-// --- Route: GET /tasks — list everything (TEMPORARY in-memory) --------------
-app.get("/tasks", (req, res) => {
-  res.json({ count: tasks.length, tasks });
-});
-
-// --- Route: GET /tasks/:id — find one task (TEMPORARY in-memory) ------------
-app.get("/tasks/:id", (req, res) => {
-  const id = Number(req.params.id);
-
-  // tasks.find returns undefined when nothing matches.
-  const task = tasks.find((t) => t.id === id);
-  if (!task) {
-    // 404 Not Found — the resource doesn't exist.
-    return res.status(404).json({ error: `Task ${id} not found` });
-  }
-
-  res.json(task);
-});
 
 // This file doesn't listen on any port — server.js does that.
 export default app;
