@@ -114,3 +114,46 @@ DB-backed. (Including a dogfooding reminder: our temp test under ESM needs
 
 **Next box:** `PUT /tasks/:id` / `PATCH /tasks/:id` — updating (append `## 3`
 when done).
+
+## 3. PUT/PATCH /tasks/:id — updating a task
+
+### PUT vs PATCH semantics
+
+- `PUT` — "replace the whole resource." The client sends the complete task
+  (all fields).
+- `PATCH` — "merge just these fields." The client sends only what changed.
+
+In practice both hit the same Mongoose call, which applies whatever fields
+are present — so one handler serves both.
+
+### The Mongoose call that matters
+
+```js
+const task = await Task.findByIdAndUpdate(id, updateData, {
+  returnDocument: "after", // return the UPDATED doc (was `new: true` in older Mongoose)
+  runValidators: true,      // enforce schema rules on the update!
+});
+```
+
+### Two traps that bit us
+
+1. **`runValidators: true`** — By default, `findByIdAndUpdate` does NOT run
+   the schema's `required`/`enum`/etc. validators. Without this option, a
+   PATCH setting `status: "backlog"` would silently succeed. With it, we
+   get a `ValidationError` → clean 400.
+
+2. **`returnDocument: "after"`** — Mongoose 9 deprecated `new: true` (it was
+   removed in the docs) in favor of this newer spelling. Same effect: tell
+   Mongoose to hand back the document AFTER the update, not the stale one.
+
+(Same `CastError → 400` / not-found → `404` handling as GET — reused.)
+
+### Gotchas
+
+- Don't forget `runValidators` — it's the #1 cause of "my PATCH ignored my schema".
+- On a full PUT you may want to *reject* unknown fields or force complete
+  docs — our simple version happily merges, so document that for your API.
+- Always return the updated doc (`.json(task)`) so clients don't have to
+  re-fetch.
+
+**Next box:** `DELETE /tasks/:id` — deleting a task (append `## 4` when done).

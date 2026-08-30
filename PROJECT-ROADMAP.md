@@ -55,7 +55,7 @@ _(Starter notes file already provided: `notes/00-nodejs-fundamentals.md`)_
 
 - [x] `POST /tasks` — create
 - [x] `GET /tasks` / `GET /tasks/:id` — read
-- [ ] `PUT /tasks/:id` / `PATCH /tasks/:id` — update
+- [x] `PUT /tasks/:id` / `PATCH /tasks/:id` — update
 - [ ] `DELETE /tasks/:id` — delete
 - [ ] Controller/route separation
 
