@@ -54,7 +54,7 @@ _(Starter notes file already provided: `notes/00-nodejs-fundamentals.md`)_
 ## Phase 5 — Basic CRUD (Tasks) 🟡🍃
 
 - [x] `POST /tasks` — create
-- [ ] `GET /tasks` / `GET /tasks/:id` — read
+- [x] `GET /tasks` / `GET /tasks/:id` — read
 - [ ] `PUT /tasks/:id` / `PATCH /tasks/:id` — update
 - [ ] `DELETE /tasks/:id` — delete
 - [ ] Controller/route separation
