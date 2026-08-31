@@ -115,7 +115,7 @@ _(Starter notes file already provided: `notes/00-nodejs-fundamentals.md`)_
 
 - [x] Vite + React project init
 - [x] Routing (`react-router`)
-- [ ] Folder structure: `components/ pages/ hooks/ context/ api/`
+- [x] Folder structure: `components/ pages/ hooks/ context/ api/`
 
 ## Phase 15 — API Integration ⚛️
 

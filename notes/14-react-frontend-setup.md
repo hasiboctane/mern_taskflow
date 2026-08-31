@@ -112,6 +112,32 @@ path all as `200` (SPA shell — the *client* router decides which page). The
 real proof is clicking the links in a browser: URL changes, React swaps
 views, no reload.
 
+## 3. Folder structure: components/ pages/ hooks/ context/ api/
+
+The roadmap requires the five React folders. `pages/` already exists from task
+2; this task added the other four with `.gitkeep` placeholders (same trick as
+backend Phase 1 — git doesn't track empty dirs).
+
+```
+client/src/
+  components/   reusable UI (TaskCard, NavBar, TaskForm)   — starting Phase 15
+  pages/        one component per route                     — Phase 14 (done)
+  hooks/        custom hooks (useAuth, useFetch)            — Phases 15-16
+  context/      React context (AuthContext/AuthProvider)    — Phase 16
+  api/          axios instance + endpoint functions         — Phase 15 (immediately next)
+```
+
+Why this layout (the standard "React feature-folder" convention):
+- **pages/** are screen-level: they know about routing and compose the app.
+- **components/** are dumb, reusable pieces — given props, render UI.
+- **hooks/** extract repeated logic (fetching, auth state) out of components.
+- **context/** shares state across the tree (WHO is logged in) without
+  prop-drilling through every component.
+- **api/** is the single gateway to the backend — one axios config (base URL,
+  auth header) reused everywhere, instead of scattered `fetch()` calls.
+
+`.gitkeep` files get deleted as each folder gets its first real `.jsx`/`.js`.
+
 ## Gotchas
 
 - `npm create vite@latest` is **interactive** and hangs in a non-interactive
@@ -126,6 +152,8 @@ views, no reload.
   rule). Otherwise a hard refresh on `/projects/123` 404s.
 - react-router v7 is the same npm package as the old "v6" API for our
   usage — many tutorials showing the older syntax still apply.
+- Empty folders need a placeholder (`.gitkeep`) or git silently drops them —
+  do this the moment you create a folder, not at commit time.
 
 **Next phase:** Phase 15 — API Integration (axios instance, fetching tasks,
 loading/error states).
