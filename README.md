@@ -3,10 +3,9 @@
 A Trello/Asana-style task & project manager, built step by step to learn the
 MERN stack (MongoDB, Express, React, Node.js).
 
-> **Status:** Phase 12 — production-shaped middleware. Helmet security headers,
-> env-aware CORS allow-list, express-rate-limit (strict on /auth), and morgan
-> logging replace the hand-rolled Phase 2 middleware. All Phases 3–11 (Mongo,
-> auth, authorization, querying, relationships, uploads) complete.
+> **Status:** Phase 13 — testing complete. Jest + supertest run 17 integration/unit
+> tests against an in-memory MongoDB (never your Atus cluster). Backend fully
+> shipped through production middleware. *Frontend begins next.*
 > See `PROJECT-ROADMAP.md`.
 
 ## Prerequisites

@@ -4,3 +4,7 @@ node_modules/
 
 # Uploaded files (Phase 11) — user content on disk; never commit it.
 uploads/
+
+# Testing (Phase 13)
+coverage/            # jest coverage output
+.mongodb-binaries/   # mongodb-memory-server's downloaded Mongo binary

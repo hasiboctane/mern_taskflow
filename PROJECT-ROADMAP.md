@@ -106,9 +106,9 @@ _(Starter notes file already provided: `notes/00-nodejs-fundamentals.md`)_
 
 ## Phase 13 — Testing
 
-- [ ] `jest` + `supertest` basics
-- [ ] Testing one CRUD route end-to-end
-- [ ] Test database strategy (isolated DB via `mongodb-memory-server`,
+- [x] `jest` + `supertest` basics
+- [x] Testing one CRUD route end-to-end
+- [x] Test database strategy (isolated DB via `mongodb-memory-server`,
       never the real dev/Atlas database)
 
 ## Phase 14 — React Frontend Setup ⚛️
