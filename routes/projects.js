@@ -5,7 +5,11 @@
 
 import { Router } from "express";
 import protect from "../middleware/protect.js";
-import { getProjectTasks, createProjectTask } from "../controllers/project-controller.js";
+import {
+  getProject,
+  getProjectTasks,
+  createProjectTask,
+} from "../controllers/project-controller.js";
 import {
   handleValidationErrors,
   validateProjectId,
@@ -21,6 +25,11 @@ const router = Router();
 // Every project route requires a logged-in user — same router-level gate
 // as the tasks router: protect -> validate -> controller.
 router.use(protect);
+
+// GET /projects/:projectId — the project itself, with owner + members
+// POPULATED (the "project → members" half of this roadmap box). Read-only
+// detail: creating/updating projects themselves is future work.
+router.get("/:projectId", validateProjectId, handleValidationErrors, getProject);
 
 // GET /projects/:projectId/tasks — list ONE project's tasks, with the full
 // Phase 9 query feature set (filter + sort + pagination + search) validated

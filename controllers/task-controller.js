@@ -7,6 +7,21 @@ import { Task, Project } from "../models/index.js";
 import { ApiError } from "../middleware/error-handler.js";
 import { asyncHandler } from "../middleware/async-handler.js";
 
+// --- populate config (Phase 10) ----------------------------------------------
+// Which refs to hydrate in TASK responses, and WHICH FIELDS of them. Explicit
+// field WHITELIST (not a "-password" blocklist) so a new sensitive field can't
+// leak by accident. NOTE `project` is deliberately NOT populated — task
+// responses already carry the project id, and hydrating it on every list item
+// would bloat responses (nested GET /projects/:id returns the project with
+// members when the client wants the full picture).
+// Works in BOTH branches of queryTaskPage: find() results hydrate via the
+// .populate() chain, and AGGREGATION results (plain objects) hydrate via the
+// static Task.populate(docs, ...) call.
+const TASK_POPULATE = [
+  { path: "assignee", select: "name email" },
+  { path: "createdBy", select: "name email" },
+];
+
 // --- shared helper (the DRY principle: don't repeat yourself) -----------------
 // One place owns the "find a task by id, or throw the right error" flow.
 // Errors are THROWN as ApiError / propagate up; asyncHandler (used by the
@@ -132,6 +147,9 @@ export const createTask = asyncHandler(async (req, res) => {
     createdBy: req.user._id,
   });
 
+  // Hydrate the refs before responding — same shape as every other
+  // task response (assignee/createdBy are objects, not raw ids).
+  await task.populate(TASK_POPULATE);
   res.status(201).json(task);
 });
 
@@ -270,8 +288,12 @@ export async function queryTaskPage(clauses, req) {
       { $limit: limit },
     ]);
     tasks = ranked.map(({ __rank, ...t }) => t); // strip temp field
+    // Aggregation results are PLAIN OBJECTS (not hydrated Mongoose docs), so
+    // the .populate() chain used on the find branch doesn't apply. Mongoose's
+    // STATIC populate works on plain objects too — same options, both paths.
+    tasks = await Task.populate(tasks, TASK_POPULATE);
   } else {
-    tasks = await Task.find(filter).sort(sortSpec.find).skip(skip).limit(limit);
+    tasks = await Task.find(filter).sort(sortSpec.find).skip(skip).limit(limit).populate(TASK_POPULATE);
   }
 
   return {
@@ -314,7 +336,7 @@ export const getTask = asyncHandler((req, res) =>
   handleWithTask(
     req,
     res,
-    () => Task.findById(req.params.id),
+    () => Task.findById(req.params.id).populate(TASK_POPULATE),
     async (task) => {
       if (!(await canViewTask(task, req.user))) {
         throw new ApiError(404, `Task ${req.params.id} not found`);
@@ -364,6 +386,8 @@ export const updateTask = asyncHandler(async (req, res) => {
     runValidators: true,
   });
 
+  // Hydrate refs — update responses match the shape of create/get.
+  await updated.populate(TASK_POPULATE);
   res.json(updated);
 });
 
@@ -387,5 +411,8 @@ export const deleteTask = asyncHandler(async (req, res) => {
   }
 
   await task.deleteOne(); // document method — removes THIS doc
+  // The doc is gone from MongoDB, but it's still in memory — populate works
+  // fine on it (it queries the users collection, not the deleted task).
+  await task.populate(TASK_POPULATE);
   res.json({ message: `Task ${task._id} deleted`, task });
 });

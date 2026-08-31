@@ -12,6 +12,13 @@ import { asyncHandler } from "../middleware/async-handler.js";
 // controller — the nested routes behave IDENTICALLY to the flat ones.
 import { pickTaskFields, queryTaskPage, buildTaskQueryClauses } from "./task-controller.js";
 
+// Which refs to hydrate in PROJECT responses. Whitelist of fields, same
+// rule as TASK_POPULATE in the task controller.
+const PROJECT_POPULATE = [
+  { path: "owner", select: "name email" },
+  { path: "members", select: "name email" },
+];
+
 /**
  * May this user see this project (and thus its tasks)? Owner, listed member,
  * or admin. Checked on the ALREADY-LOADED document — no extra query, unlike
@@ -40,6 +47,30 @@ async function loadProjectForMember(req) {
   }
   return project;
 }
+
+/**
+ * GET /projects/:projectId — the project detail, with owner + members
+ * POPULATED (the "project → members" half of this roadmap box).
+ *
+ * SUBTLE ordering: the membership gate runs on the RAW document (where
+ * project.owner is a bare ObjectId), and only THEN do we re-fetch with
+ * populate. Comparing a POPULATED document with String() would produce
+ * "[object Object]" and 404 the legitimate owner — a classic populate trap.
+ */
+export const getProject = asyncHandler(async (req, res) => {
+  const { projectId } = req.params;
+
+  // Gate on the raw doc first (bare ObjectIds — String() works).
+  const raw = await Project.findById(projectId);
+  if (!raw) throw new ApiError(404, `Project ${projectId} not found`);
+  if (!isProjectMemberDoc(raw, req.user)) {
+    throw new ApiError(404, `Project ${projectId} not found`); // existence privacy
+  }
+
+  // THEN fetch the hydrated version for the response.
+  const project = await Project.findById(projectId).populate(PROJECT_POPULATE);
+  res.json(project);
+});
 
 /**
  * GET /projects/:projectId/tasks — one project's tasks, with the FULL Phase 9

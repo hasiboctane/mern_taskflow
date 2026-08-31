@@ -57,4 +57,68 @@ nested route got search/sort/pagination for free.
 - Validate `:projectId` as an ObjectId *before* querying, or a garbage
   id becomes a CastError instead of a clean 400.
 
-**Next:** `.populate()` — turning stored `_id`s into full documents.
+## 2. `.populate()` — swapping stored `_id`s for real documents
+
+Covers: `.populate()` on find/create/update/delete, the **whitelist of
+populated fields**, populating AGGREGATION results, and the two populate
+traps (the "[object Object]" comparison bug and a missing options object).
+
+### The problem it solves
+
+Refs store `_id`s, so every response showed `"assignee": "65f..."` — the
+frontend would need a second lookup per task to render a name. `.populate()`
+tells Mongoose to swap those ids for the actual documents in the SAME query
+flow. Responses become self-sufficient: `"assignee": { "name": "...", "email": "..." }`.
+
+### The shared options constant (task-controller.js)
+
+```js
+const TASK_POPULATE = [
+  { path: "assignee", select: "name email" },
+  { path: "createdBy", select: "name email" },
+];
+```
+
+- Field WHITELIST (`select: "name email"`), never a blocklist — a new
+  sensitive field can't leak by accident.
+- `project` is deliberately NOT populated: responses already carry the
+  project id, and hydrating it on every list item bloats them.
+- Applied everywhere a task is returned: `find().populate(...)`,
+  `await task.populate(TASK_POPULATE)` (create), `updated.populate(...)`
+  (update), `task.populate(...)` (delete echo), and the list engine.
+
+### Populating AGGREGATION results (the tricky branch)
+
+The priority sort runs `Task.aggregate(...)` — results are PLAIN objects,
+and chained `.populate()` doesn't exist on them. Mongoose's STATIC populate
+hydrates even plain objects:
+
+```js
+tasks = ranked.map(({ __rank, ...t }) => t);
+tasks = await Task.populate(tasks, TASK_POPULATE); // static form
+```
+
+### Populating project owner + members (GET /projects/:id)
+
+```js
+const PROJECT_POPULATE = [
+  { path: "owner", select: "name email" },
+  { path: "members", select: "name email" },
+];
+const project = await Project.findById(id).populate(PROJECT_POPULATE);
+```
+
+### Gotchas (both bit us this task)
+
+1. **Gate BEFORE populate.** Comparing a populated owner with
+   `String(project.owner)` yields `"[object Object]"` → the legitimate
+   owner gets 404! Gate on the RAW doc (bare ObjectIds), then re-fetch
+   the hydrated version for the response.
+2. **A missing populate options constant = 500 at request time.** One
+   reference to `PROJECT_POPULATE` shipped without its definition (a
+   parallel edit silently failed) — Node only complains when the route
+   is hit. A request-time test catches what a syntax check can't.
+3. Populate = extra queries per request (one per ref). Fine here; batch
+   or trim populated paths if lists grow.
+
+**Next:** Cascading behavior — deleting a project and its tasks.
