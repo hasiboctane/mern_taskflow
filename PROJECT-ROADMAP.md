@@ -100,9 +100,9 @@ _(Starter notes file already provided: `notes/00-nodejs-fundamentals.md`)_
 
 ## Phase 12 — Production-shaped Middleware 🔐
 
-- [ ] `helmet`, `cors`, rate limiting
-- [ ] Logging with `morgan`
-- [ ] Environment-based config (dev vs prod)
+- [x] `helmet`, `cors`, rate limiting
+- [x] Logging with `morgan`
+- [x] Environment-based config (dev vs prod)
 
 ## Phase 13 — Testing
 

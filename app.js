@@ -5,6 +5,16 @@
 // are two different jobs, each owning one file.
 
 import express from "express";
+// --- Production-shaped middleware (Phase 12) ----------------------------
+// helmet: sets ~12 security response headers in one call (Content-Security-
+// Policy, X-Content-Type-Options, ...). cors: lets the future React frontend
+// (a DIFFERENT origin) call this API — browsers block cross-origin requests
+// unless the server opts in. morgan: standard request logging (replaces our
+// hand-rolled requestLogger). express-rate-limit: blocks abuse.
+import helmet from "helmet";
+import cors from "cors";
+import morgan from "morgan";
+import { apiLimiter, corsOptions } from "./config/rates.js";
 import tasksRouter from "./routes/tasks.js";
 import authRouter from "./routes/auth.js";
 import usersRouter from "./routes/users.js";
@@ -13,6 +23,18 @@ import { errorHandler } from "./middleware/error-handler.js";
 
 const app = express();
 
+// --- Order: helmet -> cors -> logging -> body-parse -> limits -> routes -----
+// Helmet first (nothing should respond before security headers exist).
+app.use(helmet());
+
+// CORS: environment-driven origin allow-list from config/rates.js.
+app.use(cors(corsOptions));
+
+// Logging format switches by NODE_ENV (dev = concise/colored; prod = combined
+// Apache-style with more detail). This replaces the hand-rolled requestLogger
+// from the middleware lesson.
+app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
+
 // --- Built-in middleware: parse JSON request bodies -------------------------
 // express.json() replaces the manual req.on("data")/req.on("end") body reader
 // we wrote by hand in the routing item. It reads the request stream, parses
@@ -20,39 +42,11 @@ const app = express();
 // req.body. Registered BEFORE routes — order matters (middleware lesson).
 app.use(express.json());
 
-// Module-level counter shared by the requestCounter middleware below.
-// Like the tasks array, it lives in RAM — resets on server restart.
-let count = 0;
-
-// --- Middleware: requestLogger — runs on EVERY request ----------------------
-// Middleware = a function with (req, res, next). It does its work, then MUST
-// either end the response (req/res) OR call next() to pass control along the
-// chain to the next middleware/route. Called in the order it's registered.
-const requestLogger = (req, res, next) => {
-  console.log(`${new Date().toISOString()} ${req.method} ${req.url}`);
-  next(); // hand control to whatever comes next
-};
-
-// app.use(handler) registers middleware for EVERY request, regardless of
-// path or method — unlike app.get/app.post which match specific routes.
-// ORDER MATTERS: this must be registered BEFORE routes so it runs first.
-app.use(requestLogger);
-
-// --- Middleware: requestCounter — count every incoming request -------------
-const requestCounter = (req, res, next) => {
-  // res.locals is a per-request object for passing data down the chain;
-  // the route handler reads it after us. (res.locals survives to the reply,
-  // so a framework later could auto-send it as response metadata.)
-  res.locals.requestCount = ++count;
-  next();
-};
-app.use(requestCounter);
-
-// --- Route: GET /stats — read the counter to PROVE middleware ran ----------
-// This route reads what the counter middleware attached to res.locals.
-app.get("/stats", (req, res) => {
-  res.json({ totalRequests: res.locals.requestCount });
-});
+// --- Rate limiting: the API's abuse shield (Phase 12) ------------------------
+// Applied right after body parsing, so ALL routes are covered by the general
+// limiter. The auth routes additionally carry a STRICTER limiter (brute-force
+// login protection) applied inside routes/auth.js — see config/rates.js.
+app.use(apiLimiter);
 
 // --- Route: `GET /` — the original smoke test ---------------------------
 // res.send() writes a string response and ends it.

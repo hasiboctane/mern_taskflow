@@ -3,9 +3,10 @@
 A Trello/Asana-style task & project manager, built step by step to learn the
 MERN stack (MongoDB, Express, React, Node.js).
 
-> **Status:** Phase 11 — file uploads. `multer` writes task attachments to a
-> gitignored `uploads/` folder; tasks carry an `attachments[]` metadata array.
-> Auth, CRUD, relationships, and Phase 9 querying are all complete.
+> **Status:** Phase 12 — production-shaped middleware. Helmet security headers,
+> env-aware CORS allow-list, express-rate-limit (strict on /auth), and morgan
+> logging replace the hand-rolled Phase 2 middleware. All Phases 3–11 (Mongo,
+> auth, authorization, querying, relationships, uploads) complete.
 > See `PROJECT-ROADMAP.md`.
 
 ## Prerequisites
@@ -50,6 +51,7 @@ MERN stack (MongoDB, Express, React, Node.js).
 | `MONGODB_PASSWORD` | once MongoDB is wired (Phase 3) | Database password for MongoDB Atlas |
 | `MONGODB_URI` | once MongoDB is wired (Phase 3) | Full Atlas connection string (usually embeds user/pass, ends with `/taskflow`) |
 | `JWT_SECRET` | once auth is wired (Phase 7) | Long random secret used to sign/verify JWTs |
+| `CORS_ORIGIN` | only in production (Phase 12) | Comma-separated URLs allowed to call the API (blank in prod = all blocked) |
 
 ## Folder structure
 
