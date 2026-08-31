@@ -9,6 +9,7 @@ import {
   getProject,
   getProjectTasks,
   createProjectTask,
+  deleteProject,
 } from "../controllers/project-controller.js";
 import {
   handleValidationErrors,
@@ -30,6 +31,10 @@ router.use(protect);
 // POPULATED (the "project → members" half of this roadmap box). Read-only
 // detail: creating/updating projects themselves is future work.
 router.get("/:projectId", validateProjectId, handleValidationErrors, getProject);
+
+// DELETE /projects/:projectId — delete the project AND cascade-delete its
+// tasks (Phase 10, task 3 — the "cascading behavior" box).
+router.delete("/:projectId", validateProjectId, handleValidationErrors, deleteProject);
 
 // GET /projects/:projectId/tasks — list ONE project's tasks, with the full
 // Phase 9 query feature set (filter + sort + pagination + search) validated

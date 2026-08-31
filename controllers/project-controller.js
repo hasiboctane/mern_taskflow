@@ -73,6 +73,43 @@ export const getProject = asyncHandler(async (req, res) => {
 });
 
 /**
+ * DELETE /projects/:projectId — delete the project AND its tasks (cascade).
+ *
+ * Auth: deleting a project is OWNER/ADMIN only — membership (can SEE it) is
+ * separate from ownership (can DELETE it), same as the task rules. A member
+ * who isn't the owner gets 404, not 403 (existence privacy).
+ *
+ * The cascade: `Task.deleteMany({ project })` removes every task pointing at
+ * this project in ONE query (the deleteMany-by-field form). The two deletes
+ * are NOT wrapped in a Mongo transaction — the free M0 Atlas tier doesn't
+ * support multi-document transactions; a real deployment (M10+) should wrap
+ * both in `session.withTransaction()` for atomicity. Flagged here rather
+ * than silently claimed.
+ */
+export const deleteProject = asyncHandler(async (req, res) => {
+  const { projectId } = req.params;
+
+  // Gate on the raw doc (bare ObjectIds; String() works pre-populate).
+  const project = await Project.findById(projectId);
+  if (!project) throw new ApiError(404, `Project ${projectId} not found`);
+  const isOwner = String(project.owner) === String(req.user._id);
+  if (!isOwner && req.user.role !== "admin") {
+    throw new ApiError(404, `Project ${projectId} not found`); // existence privacy
+  }
+
+  // Cascade: first remove every task in this project, then the project.
+  // Order matters only for tidiness (the tasks' docs are going away too) —
+  // both must succeed for the operation to count as done.
+  const tasksDeleted = await Task.deleteMany({ project: project._id });
+  await Project.findByIdAndDelete(projectId);
+
+  res.json({
+    message: `Project ${projectId} deleted`,
+    tasksDeleted: tasksDeleted.deletedCount,
+  });
+});
+
+/**
  * GET /projects/:projectId/tasks — one project's tasks, with the FULL Phase 9
  * feature set (filter/sort/pagination/search) via the shared queryTaskPage.
  * The base scope clause is an EXACT project match — the membership question

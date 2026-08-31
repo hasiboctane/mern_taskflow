@@ -90,7 +90,7 @@ _(Starter notes file already provided: `notes/00-nodejs-fundamentals.md`)_
 
 - [x] Nested resource routes (`/projects/:id/tasks`)
 - [x] `.populate()` for refs (task → assignee, project → members)
-- [ ] Cascading behavior (deleting a project and its tasks)
+- [x] Cascading behavior (deleting a project and its tasks)
 
 ## Phase 11 — File Uploads
 

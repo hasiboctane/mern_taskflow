@@ -122,3 +122,63 @@ const project = await Project.findById(id).populate(PROJECT_POPULATE);
    or trim populated paths if lists grow.
 
 **Next:** Cascading behavior — deleting a project and its tasks.
+
+## 3. Cascading behavior (deleting a project and its tasks)
+
+**The problem.** A project's tasks live in their own collection, keyed only
+by a `project` ref. Deleting just the project would ORPHAN every task —
+documents pointing at nothing (we actually saw real orphans earlier from
+test debris). "Cascade delete" preserves referential integrity: removing a
+project also removes its tasks.
+
+**The code** (from `controllers/project-controller.js`):
+
+```js
+export const deleteProject = asyncHandler(async (req, res) => {
+  // Gate on the RAW doc pre-populate — bare ObjectIds, String() works.
+  const project = await Project.findById(projectId);
+  if (!project) throw new ApiError(404, "Project not found");
+  if (String(project.owner) !== String(req.user._id) && req.user.role !== "admin") {
+    throw new ApiError(404, "Project not found"); // existence privacy
+  }
+
+  // THE cascade — one query removes every task pointing at this project:
+  const tasksDeleted = await Task.deleteMany({ project: project._id });
+  await Project.findByIdAndDelete(projectId);
+
+  res.json({ message: `Project ${projectId} deleted`, tasksDeleted: tasksDeleted.deletedCount });
+});
+```
+
+**Choice: deleteMany-by-field over fetch-then-delete.** `Task.deleteMany({project})`
+is ONE query that removes all matching tasks in the DB — no N round-trips,
+no risk of partially-deleting a huge list. The fetch-then-delete alternative
+(let hooks run, log each) only wins when you need per-doc side effects.
+
+**Auth: membership ≠ deletability.** Members can see a project but only the
+owner (or admin) may delete it — same split as tasks (createdBy/assignee
+can edit, only owner deletes). Denied → 404, not 403, so outsiders can't
+even confirm the project exists.
+
+### Gotchas / honest limitation
+
+- **No atomic transactions here.** The two deletes aren't wrapped in a
+  Mongo transaction. Our free M0 Atlas tier (standalone/replset-lite)
+  doesn't support multi-document transactions — M10+ does. The
+  production-grade pattern would be `session.withTransaction()` around both
+  deletes (all-or-nothing). Flagged, not silently glossed — an M12-style
+  plan could upgrade to it later.
+- `deleteMany` returns `.deletedCount` — echoing that number tells the
+  client how many tasks vanished with the project.
+- Order: delete tasks THEN project. Both must succeed; either failing
+  surfaces as a 5xx and leaves the DB untouched (as far as each succeeded
+  individually) — the transaction upgrade is what makes that truly atomic.
+
+### Verified live (13/13)
+
+Stranger/member delete → 404 + project still exists · invalid id → 400 ·
+owner delete → 200 + `tasksDeleted: 2` + project gone + 0 orphans · delete
+again → 404 · admin cascades a 3-task project · zero tasks remain.
+
+**Phase 10 complete!** Nested routes, populate, and cascade gave the API
+its relationship story. Next: Phase 11 — File Uploads (multer).
