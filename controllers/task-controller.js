@@ -416,3 +416,38 @@ export const deleteTask = asyncHandler(async (req, res) => {
   await task.populate(TASK_POPULATE);
   res.json({ message: `Task ${task._id} deleted`, task });
 });
+
+/**
+ * POST /tasks/:id/attachments — attach an uploaded file to a task.
+ * A file has TWO parts: the bytes on disk (multer already wrote them and put
+ * info in req.file) and the record in the task's attachments[] array (this
+ * handler's job). Ownership gate reuses canModifyTask — same people who can
+ * edit the task can attach files.
+ */
+export const addTaskAttachment = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  if (!isValidObjectId(id)) throw new ApiError(400, `Invalid task id: ${id}`);
+
+  // multer ran BEFORE this handler (route-level middleware). If no file was
+  // attached, it never set req.file — a clean 400 beats a confusing crash.
+  if (!req.file) throw new ApiError(400, "No file uploaded (multipart field name: attachment)");
+
+  const task = await Task.findById(id);
+  if (!task) throw new ApiError(404, `Task ${id} not found`);
+  if (!(await canViewTask(task, req.user))) throw new ApiError(404, `Task ${id} not found`);
+  if (!canModifyTask(task, req.user)) {
+    throw new ApiError(403, "You do not have permission to modify this task");
+  }
+
+  // Record ONLY the metadata (never the bytes) in the attachments array.
+  task.attachments.push({
+    filename: req.file.filename,
+    originalName: req.file.originalname,
+    mimetype: req.file.mimetype,
+    size: req.file.size,
+    uploadedBy: req.user._id,
+  });
+  await task.save();
+
+  res.status(201).json(task);
+});

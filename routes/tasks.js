@@ -4,7 +4,7 @@
 // here is relative to that mount ("/" -> "/tasks").
 
 import { Router } from "express";
-import { createTask, getTasks, getTask, updateTask, deleteTask } from "../controllers/task-controller.js";
+import { createTask, getTasks, getTask, updateTask, deleteTask, addTaskAttachment } from "../controllers/task-controller.js";
 import {
   handleValidationErrors,
   validateCreateTask,
@@ -18,6 +18,8 @@ import {
 // protect runs FIRST on every task route: no valid token -> no access.
 // Ordering matters: protect -> validate -> controller.
 import protect from "../middleware/protect.js";
+// multer middleware — parses multipart bodies and writes the file to disk.
+import { upload } from "../middleware/upload.js";
 
 const router = Router();
 
@@ -46,5 +48,14 @@ router.put("/:id", validateTaskId, validateUpdateTask, handleValidationErrors, u
 router.patch("/:id", validateTaskId, validateUpdateTask, handleValidationErrors, updateTask);
 // DELETE /tasks/:id — delete (validate the id param first)
 router.delete("/:id", validateTaskId, handleValidationErrors, deleteTask);
+// POST /tasks/:id/attachments — upload + attach a file (multer reads the
+// multipart body; "attachment" is the form field name the client must use)
+router.post(
+  "/:id/attachments",
+  validateTaskId,
+  handleValidationErrors,
+  upload.single("attachment"),
+  addTaskAttachment
+);
 
 export default router;

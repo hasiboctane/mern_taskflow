@@ -94,9 +94,9 @@ _(Starter notes file already provided: `notes/00-nodejs-fundamentals.md`)_
 
 ## Phase 11 — File Uploads
 
-- [ ] `multer` setup
-- [ ] Attach files to tasks (avatars/attachments)
-- [ ] Storage strategy basics (local vs cloud, mention only)
+- [x] `multer` setup
+- [x] Attach files to tasks (avatars/attachments)
+- [x] Storage strategy basics (local vs cloud, mention only)
 
 ## Phase 12 — Production-shaped Middleware 🔐
 

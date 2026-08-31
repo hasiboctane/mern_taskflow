@@ -3,9 +3,10 @@
 A Trello/Asana-style task & project manager, built step by step to learn the
 MERN stack (MongoDB, Express, React, Node.js).
 
-> **Status:** Phase 7 — authentication. Phase 6 (validation/error handling)
-> complete; bcrypt password hashing added to the User model. Register/login
-> endpoints and JWT next. See `PROJECT-ROADMAP.md`.
+> **Status:** Phase 11 — file uploads. `multer` writes task attachments to a
+> gitignored `uploads/` folder; tasks carry an `attachments[]` metadata array.
+> Auth, CRUD, relationships, and Phase 9 querying are all complete.
+> See `PROJECT-ROADMAP.md`.
 
 ## Prerequisites
 

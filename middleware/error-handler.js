@@ -47,6 +47,10 @@ function errorStatus(err) {
   // body-parser throws a SyntaxError with type === 'entity.parse.failed'
   if (err.type === "entity.parse.failed") return 400;
 
+  // multer's own errors (e.g. LIMIT_FILE_SIZE on an oversized upload) are
+  // client mistakes — recognized by name so we don't need to import multer here
+  if (err.name === "MulterError") return 400;
+
   // Everything else is genuinely "the server broke"
   return 500;
 }

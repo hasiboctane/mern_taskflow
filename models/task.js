@@ -63,6 +63,22 @@ const taskSchema = new mongoose.Schema({
     type: Date,
     default: null,
   },
+
+  // Attachments (Phase 11): uploaded files are written to disk by multer;
+  // this array just records WHERE each one lives (so we never need multer to
+  // re-read a file to list it). Stored name is server-generated IO-safe.
+  attachments: [
+    {
+      filename: String,       // the stored name on disk
+      originalName: String,   // the client's original name (for display)
+      mimetype: String,       // e.g. image/png
+      size: Number,           // bytes
+      uploadedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+      },
+    },
+  ],
 }, {
   // timestamps: true — createdAt/updatedAt auto-managed by Mongoose.
   timestamps: true,
