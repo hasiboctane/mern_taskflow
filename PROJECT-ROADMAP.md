@@ -114,7 +114,7 @@ _(Starter notes file already provided: `notes/00-nodejs-fundamentals.md`)_
 ## Phase 14 — React Frontend Setup ⚛️
 
 - [x] Vite + React project init
-- [ ] Routing (`react-router`)
+- [x] Routing (`react-router`)
 - [ ] Folder structure: `components/ pages/ hooks/ context/ api/`
 
 ## Phase 15 — API Integration ⚛️
