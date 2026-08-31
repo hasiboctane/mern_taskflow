@@ -1,6 +1,7 @@
 node_modules/
 .env
 .log
+dist/                # frontend build output (Vite) — regenerated on every build
 
 # Uploaded files (Phase 11) — user content on disk; never commit it.
 uploads/

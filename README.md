@@ -3,9 +3,9 @@
 A Trello/Asana-style task & project manager, built step by step to learn the
 MERN stack (MongoDB, Express, React, Node.js).
 
-> **Status:** Phase 13 — testing complete. Jest + supertest run 17 integration/unit
-> tests against an in-memory MongoDB (never your Atus cluster). Backend fully
-> shipped through production middleware. *Frontend begins next.*
+> **Status:** Phase 14 — React frontend initialized. A Vite + React 19 app in
+> `client/` (dev server on :5173) now pairs with the fully-built Express API
+> on :5000. Phase 15 (API integration) connects them.
 > See `PROJECT-ROADMAP.md`.
 
 ## Prerequisites
@@ -28,17 +28,28 @@ MERN stack (MongoDB, Express, React, Node.js).
    Copy-Item .env.example .env     # Windows PowerShell
    ```
 
-3. Start the dev server:
+3. Start the backend dev server (Express API on http://localhost:5000):
 
    ```bash
    npm run dev
    ```
 
+4. In a **second terminal**, start the frontend dev server (React on http://localhost:5173):
+
+   ```bash
+   cd client
+   npm install      # first time only — installs the frontend's own deps
+   npm run dev
+   ```
+
 ## Available scripts
 
-| Script | Command        | What it does                                                    |
-| ------ | -------------- | --------------------------------------------------------------- |
-| `dev`  | `npm run dev`  | Starts the server with nodemon (auto-restart on file changes)   |
+| Script | Command                | What it does                                                    |
+| ------ | ---------------------- | --------------------------------------------------------------- |
+| `dev`  | `npm run dev`          | Starts the Express server with nodemon (auto-restart)           |
+| `test` | `npm test`             | Runs the jest + supertest suite (in-memory Mongo, never Atlas)  |
+| *client* `dev` | `cd client && npm run dev` | Starts the Vite React dev server (hot reload)             |
+| *client* `build` | `cd client && npm run build` | Builds the frontend to `client/dist/` for production      |
 
 ## Required environment variables
 
@@ -60,4 +71,5 @@ controllers/   Business logic per resource
 models/        Mongoose schemas
 middleware/    Reusable request handlers (auth, errors, validation)
 config/        App configuration (env, database connection)
+client/        React frontend (own npm project — Vite + React 19)
 ```
